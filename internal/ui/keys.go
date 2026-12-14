@@ -105,7 +105,7 @@ func newKeyMap() keyMap {
 
 // ShortHelp is the global part of the footer.
 func (k keyMap) ShortHelp() []key.Binding {
-	return []key.Binding{k.NextTab, k.Refresh, k.Help, k.Quit}
+	return []key.Binding{k.NextTab, k.PrevTab, k.Refresh, k.Help, k.Quit}
 }
 
 // FullHelp is the global part of the expanded "?" help.

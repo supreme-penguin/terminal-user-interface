@@ -65,3 +65,10 @@ Makes keyboard-driven TUIs effortless to learn without cluttering the screen. Di
 1. **Dynamic update on focus change**: Moving from `list-menu` to `text-input` immediately updates footer hints from `↑/↓ move • q quit` to `tab next • esc done`.
 2. **Narrow terminal (`width < 40`)**: `bubbles/help` truncates trailing hints gracefully with `…` on a single line without wrapping.
 3. **Single source of truth**: Every shortcut shown in `Keybind Hints` corresponds to an active `key.Binding` actually handled by `event-loop` or the focused widget.
+
+## Implementation Decisions (as built)
+- The footer is `global keys + active tab keys` (`helpKeys` in `internal/ui/model.go`). Each tab lists its own bindings in `help()`.
+- `tab` and `shift+tab` are shown in the footer on every tab, since they always work (see `tabs.md`, Navigation).
+- The footer is truncated to the window width with ANSI-aware truncation, because `bubbles/help` alone let one line run a few cells past the window.
+- The `?` expanded help shows the global groups plus the active tab's bindings as a final group.
+

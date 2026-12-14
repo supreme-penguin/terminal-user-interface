@@ -68,3 +68,8 @@ Groups related information or controls into a clean, breathable visual region us
 2. **Oversized child content**: Child strings wider than `innerW` or taller than `innerH` are clipped/truncated cleanly without breaking right or bottom borders.
 3. **Title with Unicode / ANSI styling**: Border width math uses `lipgloss.Width` / `x/ansi` so top border length matches bottom border length exactly.
 4. **FocusWithin highlight**: Focusing an input inside a `Box / Panel` visually indicates active panel membership without shifting inner child coordinates.
+
+## Implementation Decisions (as built)
+- The body box fills the window: its width is the window width, and its height is the window height minus the header, tab bar, footer and separators (`internal/ui/model.go`, `View`).
+- Lip Gloss sizes include padding but not the border, so the box is sized as `width-2` and `height-2` before the border is added. A `MaxHeight` clips content that is too tall rather than pushing the layout down.
+

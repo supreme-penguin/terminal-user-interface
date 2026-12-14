@@ -46,7 +46,7 @@ internal/ui/
 ## UX conventions used
 
 - Alt-screen, so the terminal is restored on exit.
-- `tab` / `shift+tab` switch tabs; `r` refreshes; `?` toggles the full help; `q` or `ctrl+c` quits.
+- `tab` / `shift+tab` switch tabs (wrapping, and also from inside text fields); `r` refreshes; `?` toggles the full help; `q` or `ctrl+c` quits.
 - Peers: `p` pings the selected peer. Diagnostics: `n` runs netcheck, `d` reads DNS status.
 - Commands: `/` filters the read-only list, `enter` runs the selected command.
 - Peers: `s` opens an SSH session; `c` connects to a port with `tailscale nc` (both hand the terminal to the CLI until they end).

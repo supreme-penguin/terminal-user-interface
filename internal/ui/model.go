@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"terminal-user-interface/internal/tailscale"
 )
@@ -123,10 +124,21 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
-	// ctrl+c always quits. Other global keys are skipped while the active tab
-	// is taking text, so typing "q" or "?" in a field does not quit or open help.
+	// ctrl+c always quits.
 	if msg.String() == "ctrl+c" {
 		return m, tea.Quit
+	}
+
+	// tab and shift+tab switch tabs even while a text field has focus, so
+	// the user can always leave one. Other global keys are skipped while the
+	// active tab is taking text, so typing "q" or "?" does not quit or open help.
+	switch {
+	case key.Matches(msg, m.keys.NextTab):
+		m.active = (m.active + 1) % len(m.tabs)
+		return m, nil
+	case key.Matches(msg, m.keys.PrevTab):
+		m.active = (m.active - 1 + len(m.tabs)) % len(m.tabs)
+		return m, nil
 	}
 	if !m.tabs[m.active].capturing() {
 		switch {
@@ -134,12 +146,6 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		case key.Matches(msg, m.keys.Help):
 			m.showFullHelp = !m.showFullHelp
-			return m, nil
-		case key.Matches(msg, m.keys.NextTab):
-			m.active = (m.active + 1) % len(m.tabs)
-			return m, nil
-		case key.Matches(msg, m.keys.PrevTab):
-			m.active = (m.active - 1 + len(m.tabs)) % len(m.tabs)
 			return m, nil
 		case key.Matches(msg, m.keys.Refresh):
 			return m, m.fetchStatus()
@@ -168,16 +174,32 @@ func pollAfter() tea.Cmd {
 	return tea.Tick(pollInterval, func(t time.Time) tea.Msg { return pollMsg(t) })
 }
 
-// View renders the whole screen: title, tab bar, body box, and footer.
+// View renders the whole screen. The title, tab bar and footer span the
+// window; the body box takes every remaining row and column.
 func (m Model) View() string {
 	if m.width == 0 {
 		return "loading…"
 	}
 
-	// The box has its own border and padding, so the content is narrower.
-	bodyWidth := m.width - 12
-	if bodyWidth < 20 {
-		bodyWidth = 20
+	header := styles.Title.Width(m.width).Render("Tailscale")
+	tabs := m.tabBarView()
+	footer := fitWidth(m.footerView(), m.width)
+
+	// Rows used by everything except the box: header, tabs, footer, and the
+	// three blank separator lines (after header, after tabs, after the box).
+	fixed := lipgloss.Height(header) + lipgloss.Height(tabs) + lipgloss.Height(footer) + 3
+	boxOuterH := m.height - fixed
+	if boxOuterH < 4 {
+		boxOuterH = 4 // tiny terminal: keep a usable box, let the window clip
+	}
+
+	// Box frame: border (1 cell each side) and padding (2 cells each side,
+	// 1 row top and bottom). Lip Gloss sizes include padding, not the border.
+	boxInnerW := m.width - 2
+	boxInnerH := boxOuterH - 2
+	bodyWidth := boxInnerW - 4
+	if bodyWidth < 10 {
+		bodyWidth = 10
 	}
 
 	body := m.tabs[m.active].view(bodyWidth, m.snap)
@@ -185,17 +207,30 @@ func (m Model) View() string {
 		body = m.modal.view()
 	}
 
-	content := lipgloss.JoinVertical(lipgloss.Left,
-		styles.Title.Render("Tailscale"),
-		"",
-		m.tabBarView(),
-		"",
-		styles.Box.Render(body),
-		"",
-		m.footerView(),
-	)
+	box := styles.Box.
+		Width(boxInnerW).
+		Height(boxInnerH).
+		MaxHeight(boxOuterH).
+		Render(body)
 
-	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, content)
+	return lipgloss.JoinVertical(lipgloss.Left,
+		header,
+		"",
+		tabs,
+		"",
+		box,
+		"",
+		footer,
+	)
+}
+
+// fitWidth cuts every line of s to at most width cells, keeping ANSI styling intact.
+func fitWidth(s string, width int) string {
+	lines := strings.Split(s, "\n")
+	for i, l := range lines {
+		lines[i] = ansi.Truncate(l, width, "")
+	}
+	return strings.Join(lines, "\n")
 }
 
 // tabBarView draws as many tabs as fit, centred on the active one. Markers
@@ -212,18 +247,20 @@ func (m Model) tabBarView() string {
 		widths[i] = lipgloss.Width(labels[i])
 	}
 
-	budget := m.width - 6 // room for the "‹" and "›" markers
+	// The budget leaves room for the "‹ " and " ›" markers (4 cells). Each
+	// extra tab costs its width plus one separator space.
+	budget := m.width - 4
 	start, end := m.active, m.active+1
 	used := widths[m.active]
 	for {
 		grew := false
-		if start > 0 && used+widths[start-1] <= budget {
+		if start > 0 && used+widths[start-1]+1 <= budget {
 			start--
-			used += widths[start]
+			used += widths[start] + 1
 			grew = true
 		}
-		if end < len(m.tabs) && used+widths[end] <= budget {
-			used += widths[end]
+		if end < len(m.tabs) && used+widths[end]+1 <= budget {
+			used += widths[end] + 1
 			end++
 			grew = true
 		}

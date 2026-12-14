@@ -65,3 +65,29 @@ Lets the user switch smoothly between multiple related sub-views or categories i
 2. **State retention**: Switching from Tab 1 → Tab 2 → Tab 1 preserves Tab 1's scroll offset, text input value, and list cursor.
 3. **Many tabs on narrow screen**: Tab strip stays single-row (or fixed height) using `‹` / `›` horizontal scroll indicators rather than wrapping and breaking vertical layout.
 4. **Badge updates**: Optional count/dot badges (e.g., `"Errors (3)"`) truncate gracefully if space is tight.
+
+## Implementation Decisions (as built)
+
+These decisions were made while building the Tailscale client. Where they differ from the draft above, these win.
+
+### Navigation
+1. **`tab` goes to the next tab and `shift+tab` to the previous one**, from anywhere, including while a text field has focus. Leaving a field never traps the user. A field that was being edited keeps its text and resumes when the user returns to its tab.
+2. **Tabs wrap**: next from the last tab goes to the first, and previous from the first goes to the last.
+3. **Only the active tab gets keys**, apart from the global keys (`q`, `?`, `r`). Non-key messages go to every tab, so each tab can update its own state in the background.
+4. **Global keys are skipped while the active tab is capturing text** (`capturing()` is true). `q`, `?` and `r` are typed into the field instead. `ctrl+c` always quits.
+5. **A modal takes every key until it is answered.** `y` or `enter` confirms, `n` or `esc` cancels, and `ctrl+c` still quits.
+6. **No hidden focus.** There's no focus manager yet. Focus is the active tab plus a `›` marker on the row or field in that tab. Keys go only to the active tab, so an inactive tab can't receive input.
+7. **No mouse navigation** yet. The tab bar is keyboard only.
+
+### Tab bar
+- The bar is drawn on one row and centred on the active tab. When tabs are off-screen, `‹` (left) and `›` (right) show which way they are. The budget is the window width minus 4 cells for those markers, and each extra tab costs its width plus one separator.
+- Tab order: Dashboard, Peers, Exit nodes, Diagnostics, Preferences, Files, Accounts, Serve, Drive, Commands.
+
+### Layout
+- The app fills the whole terminal. The title and tab bar span the width, the body box takes every remaining row and column, and the footer is the last row.
+- The footer is cut to the window width, so nothing wraps and pushes the layout.
+- Body content taller than the box is clipped, not scrolled. A scroll area is not built yet.
+- Below about 20 rows the box keeps a minimum height and the window clips the rest.
+
+### Keys shown in the footer
+- The footer lists the global keys plus the active tab's own keys. `tab` and `shift+tab` are always shown.

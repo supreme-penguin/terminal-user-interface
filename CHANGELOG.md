@@ -6,6 +6,20 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [v0.9.1] - 2026-12-14
+
+Fixes from first use: full-screen layout and tab navigation.
+
+### Fixed
+- The app fills the whole terminal. The title and tab bar span the width, and the body box takes the remaining rows and columns. Previously the layout was centred with a margin on every side.
+- `shift+tab` (and `tab`) switch tabs even while a text field has focus. Previously text fields captured them, so the user could get stuck in a field.
+- The footer is cut to the window width, so the keybind line no longer overflows narrow terminals.
+- The tab bar counts the separator spaces, so it no longer overflows its budget.
+
+### Docs
+- `definition/tabs.md`: navigation and tab-bar decisions, as built.
+- `definition/keybind-hints.md` and `definition/box-panel.md`: as-built decisions for the footer and the full-screen box.
+
 ## [v0.9.0] - 2026-12-14
 
 Completes the command palette so it covers the CLI's read-only surface.
