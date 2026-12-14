@@ -6,6 +6,19 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [v0.8.0] - 2026-12-14
+
+Phase 8: command palette, tailnet lock, and services (read-only).
+
+### Added
+- Commands tab: a filterable list of read-only commands (`status`, `version`, `whoami`, `ip`, `netcheck`, `dns status`, `metrics print`, `exit-node list`, `lock status`, `service list`). `/` filters, `enter` runs the selected one. Output is shown with its exit status, so `exit-node list` reporting "no exit nodes" with status 1 is shown as output, not as an error.
+- Tailnet lock state and the Tailscale Services this node can reach are available through the palette.
+- `CHECKLIST.md`: built elements are checked off, and an implementation-status section names where each one lives and what is still partial.
+
+### Notes
+- The palette cannot run state-changing commands. `tailscale.ReadOnlyCommands` is the only list it uses, and a test fails if a write command is added.
+- Lock management (init, add, sign, disable) and services management are not in the app yet; they change tailnet security state and need their own confirmations.
+
 ## [v0.7.0] - 2026-12-14
 
 Phase 7: serve, funnel, drive, and certificates.

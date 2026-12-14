@@ -31,6 +31,7 @@ internal/ui/
   peers.go                   Peers tab: table, detail pane, ping
   exitnodes.go               Exit nodes tab: machines offering exit
   diagnostics.go             Diagnostics tab: netcheck, DNS status
+  commands.go                Commands tab: read-only command palette
   prefs.go                   Preferences tab: staged edits, apply, connect/disconnect
   files.go                   Files tab: send to a peer, receive from inbox
   accounts.go                Accounts tab: list, switch, remove
@@ -47,6 +48,7 @@ internal/ui/
 - Alt-screen, so the terminal is restored on exit.
 - `tab` / `shift+tab` switch tabs; `r` refreshes; `?` toggles the full help; `q` or `ctrl+c` quits.
 - Peers: `p` pings the selected peer. Diagnostics: `n` runs netcheck, `d` reads DNS status.
+- Commands: `/` filters the read-only list, `enter` runs the selected command.
 - Peers: `s` opens an SSH session; `c` connects to a port with `tailscale nc` (both hand the terminal to the CLI until they end).
 - Serve: `s` shares a port on the tailnet, `f` publishes it on the internet, `c` fetches a certificate, `X` resets. Drive: `s` shares a folder, `U` stops sharing, `l` reloads.
 - Files: `enter` picks a peer or edits a path, `s` sends, `g` receives into the folder.

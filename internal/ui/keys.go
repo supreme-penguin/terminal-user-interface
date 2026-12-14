@@ -51,6 +51,9 @@ type keyMap struct {
 	Unshare key.Binding // stop sharing a folder by name
 	Reload  key.Binding // re-read the share list
 
+	// Commands tab.
+	Filter key.Binding // start typing a filter for the command list
+
 	// Confirmation modal.
 	Yes key.Binding
 	No  key.Binding
@@ -92,6 +95,8 @@ func newKeyMap() keyMap {
 		Share:   key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "share folder")),
 		Unshare: key.NewBinding(key.WithKeys("U"), key.WithHelp("U", "unshare")),
 		Reload:  key.NewBinding(key.WithKeys("l"), key.WithHelp("l", "reload")),
+
+		Filter: key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "filter")),
 
 		Yes: key.NewBinding(key.WithKeys("y", "enter"), key.WithHelp("y", "confirm")),
 		No:  key.NewBinding(key.WithKeys("n", "esc"), key.WithHelp("n", "cancel")),

@@ -53,6 +53,7 @@ func New(client *tailscale.Client) Model {
 			newAccounts(client, keys),
 			newServe(client, keys),
 			newDrive(client, keys),
+			newCommands(client, keys),
 		},
 		keys: keys,
 		help: help.New(),
