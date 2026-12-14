@@ -34,6 +34,10 @@ var styles = struct {
 	Dialog      lipgloss.Style
 	ToastGood   lipgloss.Style
 	ToastBad    lipgloss.Style
+
+	Button        lipgloss.Style
+	ButtonFocused lipgloss.Style
+	ButtonDanger  lipgloss.Style
 }{
 	Title: lipgloss.NewStyle().
 		Bold(true).
@@ -67,6 +71,10 @@ var styles = struct {
 	Good:  lipgloss.NewStyle().Bold(true).Foreground(colorGood),
 	Warn:  lipgloss.NewStyle().Bold(true).Foreground(colorWarn),
 	Bad:   lipgloss.NewStyle().Bold(true).Foreground(colorBad),
+
+	Button:        lipgloss.NewStyle().Foreground(colorText),
+	ButtonFocused: lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#FFFFFF")).Background(colorPrimary),
+	ButtonDanger:  lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#FFFFFF")).Background(lipgloss.Color("#B3261E")),
 
 	Divider: lipgloss.NewStyle().Foreground(colorMuted),
 	Dialog: lipgloss.NewStyle().

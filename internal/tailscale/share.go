@@ -126,6 +126,40 @@ func (c *Client) DriveList(ctx context.Context) (string, error) {
 	return strings.TrimSpace(string(out)), nil
 }
 
+// Share is one folder shared through Taildrive.
+type Share struct {
+	Name string
+	Path string
+}
+
+var columnGap = regexp.MustCompile(`\s{2,}`)
+
+// ParseShares reads the table printed by `tailscale drive list`: an optional
+// header and rule, then one row per share with columns at least two spaces
+// apart. It returns nil if any row does not look like that, so the caller can
+// show the raw text instead of a wrong list.
+func ParseShares(text string) []Share {
+	var out []Share
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		cols := columnGap.Split(line, -1)
+		if len(cols) < 2 {
+			return nil
+		}
+		if len(out) == 0 && (cols[0] == "name" && cols[1] == "path" || strings.Trim(line, "- ") == "") {
+			continue
+		}
+		if !ValidShareName(cols[0]) {
+			return nil
+		}
+		out = append(out, Share{Name: cols[0], Path: cols[1]})
+	}
+	return out
+}
+
 // DriveShare shares dir under name. name must pass ValidShareName.
 func (c *Client) DriveShare(ctx context.Context, name, dir string) error {
 	if !ValidShareName(name) {

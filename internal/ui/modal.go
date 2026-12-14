@@ -14,8 +14,8 @@ import (
 // open it takes all keys.
 //
 // There are three strengths, matched to what a mistake would cost:
-//   - plain: y or enter confirms.
-//   - danger: only y confirms, and enter cancels, so a stray enter is safe.
+//   - plain: the Confirm button has focus, so y or enter confirms.
+//   - danger: the Cancel button has focus, so a stray enter is safe.
 //   - typed (confirmWord set): the user types the word, then presses enter.
 type modal struct {
 	title       string
@@ -24,6 +24,7 @@ type modal struct {
 	danger      bool
 	confirmWord string
 
+	focus    focusGroup      // the buttons: 0 = Cancel, 1 = Confirm
 	input    textinput.Model // typed modals only
 	mismatch bool            // the last enter did not match confirmWord
 }
@@ -33,12 +34,21 @@ type modal struct {
 type openModalMsg struct{ m *modal }
 
 func openModal(m *modal) tea.Cmd {
+	return func() tea.Msg { return openModalMsg{m: m} }
+}
+
+// ready sets the starting focus. The root model calls it on opening.
+func (m modal) ready() *modal {
+	m.focus = newFocusGroup(2, 1)
+	if m.danger {
+		m.focus.set(0)
+	}
 	if m.confirmWord != "" {
 		m.input = newInput()
 		m.input.CharLimit = 32
 		m.input.Focus()
 	}
-	return func() tea.Msg { return openModalMsg{m: m} }
+	return &m
 }
 
 // handleKey returns the modal to keep showing (nil once answered) and the
@@ -62,8 +72,14 @@ func (m modal) handleKey(msg tea.KeyMsg, keys keyMap) (*modal, tea.Cmd) {
 	}
 
 	switch {
-	case m.danger && msg.Type == tea.KeyEnter:
+	case msg.Type == tea.KeyEnter && m.focus.is(1):
+		return nil, m.onYes()
+	case msg.Type == tea.KeyEnter:
 		return nil, nil
+	case msg.Type == tea.KeyLeft || msg.Type == tea.KeyShiftTab:
+		m.focus.move(-1)
+	case msg.Type == tea.KeyRight || msg.Type == tea.KeyTab:
+		m.focus.move(1)
 	case key.Matches(msg, keys.Yes):
 		return nil, m.onYes()
 	case key.Matches(msg, keys.No):
@@ -81,12 +97,9 @@ func (m *modal) view(maxW, maxH int) string {
 		border = border.BorderForeground(title.GetForeground())
 	}
 
-	hint := "y / enter: confirm   ·   n / esc: cancel"
-	switch {
-	case m.confirmWord != "":
+	hint := "y: confirm   ·   n / esc: cancel   ·   ←/→: choose"
+	if m.confirmWord != "" {
 		hint = "enter: confirm   ·   esc: cancel"
-	case m.danger:
-		hint = "y: confirm   ·   n / esc / enter: cancel"
 	}
 
 	var foot []string
@@ -97,6 +110,8 @@ func (m *modal) view(maxW, maxH int) string {
 			warning = styles.Warn.Render("That does not match " + m.confirmWord + ".")
 		}
 		foot = append(foot, warning)
+	} else {
+		foot = append(foot, buttonRow([]button{{label: "Cancel"}, {label: "Confirm", danger: m.danger}}, m.focus), "")
 	}
 	foot = append(foot, styles.Subtitle.Render(hint))
 

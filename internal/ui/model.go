@@ -49,7 +49,7 @@ func New(client *tailscale.Client) Model {
 	return Model{
 		client: client,
 		tabs: []tab{
-			newDashboard(),
+			newDashboard(client, keys),
 			newPeers(client, keys),
 			newExitNodes(client, keys),
 			newDiagnostics(client, keys),
@@ -117,7 +117,7 @@ func (m Model) route(msg tea.Msg) (Model, tea.Cmd) {
 		return m, tea.Batch(m.fetchStatus(), pollAfter())
 
 	case openModalMsg:
-		m.modal = msg.m
+		m.modal = msg.m.ready()
 		return m, nil
 
 	case statusMsg:

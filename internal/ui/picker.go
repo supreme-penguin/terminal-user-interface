@@ -24,7 +24,7 @@ type picker struct {
 	dir    string
 	all    []pickEntry // contents of dir, folders first
 	filter string
-	cursor int
+	list   listMenu
 	marked []string // chosen files, in the order they were marked
 	err    error
 }
@@ -57,7 +57,7 @@ func (p *picker) open(dir, selectName string) {
 		return
 	}
 	p.err = nil
-	p.dir, p.filter, p.cursor, p.all = dir, "", 0, nil
+	p.dir, p.filter, p.list.cursor, p.all = dir, "", 0, nil
 	for _, it := range items {
 		path := filepath.Join(dir, it.Name())
 		isDir := it.IsDir()
@@ -83,7 +83,7 @@ func (p *picker) open(dir, selectName string) {
 	})
 	for i, e := range p.entries() {
 		if selectName != "" && e.name == selectName+"/" {
-			p.cursor = i
+			p.list.cursor = i
 		}
 	}
 }
@@ -136,7 +136,7 @@ func (p *picker) toggle(e pickEntry) {
 	} else {
 		p.marked = append(append([]string{}, p.marked...), e.path)
 	}
-	p.cursor += len(p.entries()) - before
+	p.list.cursor += len(p.entries()) - before
 }
 
 // handleKey returns the picker to keep showing (nil once closed) and the
@@ -144,19 +144,19 @@ func (p *picker) toggle(e pickEntry) {
 func (p picker) handleKey(msg tea.KeyMsg) (*picker, []string) {
 	list := p.entries()
 	var cur pickEntry
-	if p.cursor < len(list) {
-		cur = list[p.cursor]
+	if p.list.cursor < len(list) {
+		cur = list[p.list.cursor]
 	}
 	switch msg.Type {
 	case tea.KeyUp:
-		p.cursor = max(p.cursor-1, 0)
+		p.list.move(-1, len(list))
 	case tea.KeyDown:
-		p.cursor = max(min(p.cursor+1, len(list)-1), 0)
+		p.list.move(1, len(list))
 	case tea.KeyEsc:
 		if p.filter == "" {
 			return nil, nil
 		}
-		p.filter, p.cursor = "", 0
+		p.filter, p.list.cursor = "", 0
 	case tea.KeyLeft:
 		p.open(filepath.Dir(p.dir), filepath.Base(p.dir))
 	case tea.KeyRight:
@@ -165,7 +165,7 @@ func (p picker) handleKey(msg tea.KeyMsg) (*picker, []string) {
 		}
 	case tea.KeyBackspace:
 		if r := []rune(p.filter); len(r) > 0 {
-			p.filter, p.cursor = string(r[:len(r)-1]), 0
+			p.filter, p.list.cursor = string(r[:len(r)-1]), 0
 		} else {
 			p.open(filepath.Dir(p.dir), filepath.Base(p.dir))
 		}
@@ -188,7 +188,7 @@ func (p picker) handleKey(msg tea.KeyMsg) (*picker, []string) {
 			return nil, p.marked
 		}
 	case tea.KeyRunes:
-		p.filter, p.cursor = p.filter+string(msg.Runes), 0
+		p.filter, p.list.cursor = p.filter+string(msg.Runes), 0
 	}
 	return &p, nil
 }
@@ -213,23 +213,15 @@ func (p picker) view(width, height int) string {
 	}
 
 	list := p.entries()
-	start, end := window(p.cursor, len(list), height-len(lines))
-	for i := start; i < end; i++ {
-		e := list[i]
+	items := make([]listItem, len(list))
+	for i, e := range list {
 		mark := "  "
 		if p.isMarked(e.path) {
 			mark = "✓ "
 		}
-		if i == p.cursor {
-			lines = append(lines, styles.Selected.Render("› "+mark+e.name))
-			continue
-		}
-		style := styles.Value
-		if e.use {
-			style = styles.Good
-		}
-		lines = append(lines, "  "+style.Render(mark+e.name))
+		items[i] = listItem{text: mark + e.name, good: e.use}
 	}
+	lines = append(lines, p.list.view(items, width, height-len(lines), true))
 	if len(list) == 0 {
 		lines = append(lines, styles.Subtitle.Render("Nothing here matches."))
 	}

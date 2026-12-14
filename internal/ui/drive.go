@@ -31,16 +31,25 @@ type driveTab struct {
 	err      error
 	result   string
 
-	listing scrollArea
+	listing scrollArea        // errors, or output that could not be read as a list
+	shares  []tailscale.Share // what the list shows, when it could be read
+	menu    listMenu
 
 	width, height int
 
 	name    textinput.Model
 	path    textinput.Model
-	focus   int     // 0 = name, 1 = path
-	browser *picker // non-nil while choosing the folder
-	typing  bool    // a field has focus and takes typed keys
+	focus   focusGroup // driveShares, driveName, or drivePath
+	browser *picker    // non-nil while choosing the folder
+	typing  bool       // a field has focus and takes typed keys
 }
+
+// Controls of the Drive tab, from top to bottom.
+const (
+	driveShares = iota
+	driveName
+	drivePath
+)
 
 func newDrive(client *tailscale.Client, keys keyMap) driveTab {
 	name := newInput()
@@ -52,7 +61,9 @@ func newDrive(client *tailscale.Client, keys keyMap) driveTab {
 	path.Placeholder = "/home/you/Documents"
 	path.CharLimit = 0
 	path.Width = 40
-	return driveTab{client: client, keys: keys, name: name, path: path}
+	focus := newFocusGroup(3, driveName)
+	focus.setDisabled(driveShares, true) // until there is something to select
+	return driveTab{client: client, keys: keys, name: name, path: path, focus: focus}
 }
 
 func (d driveTab) title() string { return "Drive" }
@@ -93,6 +104,7 @@ func (d driveTab) update(msg tea.Msg) (tab, tea.Cmd) {
 		if msg.err == nil {
 			d.list = msg.text
 		}
+		d.setShares()
 		switch {
 		case d.err != nil:
 			d.listing.setText(errorText(d.err))
@@ -112,7 +124,11 @@ func (d driveTab) update(msg tea.Msg) (tab, tea.Cmd) {
 		return d, tea.Batch(notify(msg.done), d.fetch())
 
 	case tea.MouseMsg:
-		d.listing.update(msg, d.keys)
+		if len(d.shares) > 0 {
+			d.menu.move(wheel(msg), len(d.shares))
+		} else {
+			d.listing.update(msg, d.keys)
+		}
 		return d, nil
 
 	case tea.KeyMsg:
@@ -133,6 +149,24 @@ func (d driveTab) update(msg tea.Msg) (tab, tea.Cmd) {
 	return d, nil
 }
 
+// setShares reads the share list. Without any shares, the list cannot have focus.
+func (d *driveTab) setShares() {
+	d.shares = nil
+	if d.err == nil {
+		d.shares = tailscale.ParseShares(d.list)
+	}
+	d.menu.move(0, len(d.shares)) // keep the cursor inside a shorter list
+	d.focus.setDisabled(driveShares, len(d.shares) == 0)
+}
+
+// move steps through the shares first, then on to the next control.
+func (d *driveTab) move(by int) {
+	if d.focus.is(driveShares) && d.menu.move(by, len(d.shares)) {
+		return
+	}
+	d.focus.move(by)
+}
+
 // driveOpMsg is the outcome of a share or unshare.
 type driveOpMsg struct {
 	op   string
@@ -151,16 +185,18 @@ func (d driveTab) fetch() tea.Cmd {
 func (d driveTab) onKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 	switch {
 	case key.Matches(msg, d.keys.Up):
-		if d.focus > 0 {
-			d.focus--
-		}
+		d.move(-1)
 	case key.Matches(msg, d.keys.Down):
-		if d.focus < 1 {
-			d.focus++
-		}
+		d.move(1)
 	case key.Matches(msg, d.keys.Edit):
+		if d.focus.is(driveShares) { // copy the share into the fields
+			share := d.shares[d.menu.cursor]
+			d.name.SetValue(share.Name)
+			d.path.SetValue(share.Path)
+			return d, nil
+		}
 		d.typing = true
-		if d.focus == 0 {
+		if d.focus.is(driveName) {
 			d.name.Focus()
 		} else {
 			d.path.Focus()
@@ -171,7 +207,7 @@ func (d driveTab) onKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 		if start == "" {
 			start, _ = os.UserHomeDir()
 		}
-		d.focus = 1
+		d.focus.set(drivePath)
 		d.browser = newPicker(start, true)
 	case key.Matches(msg, d.keys.Reload):
 		return d, d.fetch()
@@ -194,7 +230,7 @@ func (d driveTab) onTypingKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 	}
 	d.result = "" // it described the old input
 	var cmd tea.Cmd
-	if d.focus == 0 {
+	if d.focus.is(driveName) {
 		d.name, cmd = d.name.Update(msg)
 	} else {
 		d.path, cmd = d.path.Update(msg)
@@ -227,16 +263,24 @@ func (d driveTab) confirmShare() (tab, tea.Cmd) {
 	})
 }
 
+// confirmUnshare asks before removing the selected share, or the one named in
+// the form when the list does not have focus.
 func (d driveTab) confirmUnshare() (tab, tea.Cmd) {
 	name := strings.TrimSpace(d.name.Value())
+	line := "Members will no longer see this share."
+	if d.focus.is(driveShares) {
+		share := d.shares[d.menu.cursor]
+		name = share.Name
+		line = "Members will no longer see " + share.Path + "."
+	}
 	if !tailscale.ValidShareName(name) {
-		d.result = "Type the share name to stop sharing."
+		d.result = "Select a share, or type its name, to stop sharing it."
 		return d, nil
 	}
 	client := d.client
 	return d, openModal(&modal{
 		title:  fmt.Sprintf("Stop sharing %q?", strings.ToLower(name)),
-		lines:  []string{"Members will no longer see this share."},
+		lines:  []string{line},
 		danger: true,
 		onYes: func() tea.Cmd {
 			return func() tea.Msg {
@@ -257,26 +301,38 @@ func (d driveTab) view(_ snapshot) string {
 	}
 
 	var b strings.Builder
-	b.WriteString(d.listing.view())
+	if len(d.shares) > 0 {
+		b.WriteString(fit(d.sharesView(), d.width, d.height-shareFormRows))
+	} else {
+		b.WriteString(d.listing.view())
+	}
 	b.WriteString("\n\n")
 
 	row := func(i int, label string, in textinput.Model) {
-		marker := "  "
-		if d.focus == i {
-			marker = styles.Selected.Render("› ")
-		}
-		b.WriteString(marker + styles.Label.Render(fmt.Sprintf("%-10s", label)) + in.View() + "\n")
+		b.WriteString(fieldRow(d.focus.is(i), label, 10, in.View()) + "\n")
 	}
-	row(0, "Name", d.name)
-	row(1, "Folder", d.path)
+	row(driveName, "Name", d.name)
+	row(drivePath, "Folder", d.path)
 
 	b.WriteString("\n")
 	if d.result != "" {
 		b.WriteString(styles.Value.Render(d.result))
 	} else {
-		b.WriteString(styles.Subtitle.Render("b browses for a folder · s shares it · U stops sharing the name above · l reloads the list."))
+		b.WriteString(styles.Subtitle.Render("b browses for a folder · s shares it · U stops sharing the selected share or the name above."))
 	}
 	return strings.TrimRight(b.String(), "\n")
+}
+
+func (d driveTab) sharesView() string {
+	width := 0
+	for _, s := range d.shares {
+		width = max(width, len(s.Name))
+	}
+	items := make([]listItem, len(d.shares))
+	for i, s := range d.shares {
+		items[i].text = fmt.Sprintf("%-*s  %s", width, s.Name, s.Path)
+	}
+	return d.menu.view(items, d.width, d.height-shareFormRows, d.focus.is(driveShares))
 }
 
 func (d driveTab) resize(width, height int) tab {

@@ -39,12 +39,12 @@ func TestQuitWarnsAboutStagedChanges(t *testing.T) {
 func TestEnterCancelsDangerModal(t *testing.T) {
 	fake := &tailscale.FakeRunner{}
 	m := prefsModel(t, fake)
-	m = press(t, m, runeKey('L'))
+	m = press(t, m, runeKey('x'))
 	m = press(t, m, keyEnter)
 	if m.modal != nil {
 		t.Error("enter should close the dialog")
 	}
-	if hasCall(fake.Calls, []string{"logout"}) {
+	if hasCall(fake.Calls, []string{"down"}) {
 		t.Fatal("enter must not confirm a destructive action")
 	}
 }

@@ -77,18 +77,11 @@ func (s scrollArea) view() string {
 	if !s.overflows() {
 		return s.vp.View()
 	}
-	h, total := s.vp.Height, s.vp.TotalLineCount()
-	thumb := max(h*h/total, 1)
-	start := int(s.vp.ScrollPercent()*float64(h-thumb) + 0.5)
-
 	lines := strings.Split(s.vp.View(), "\n")
 	for i := range lines {
-		mark := styles.Divider.Render("│")
-		if i >= start && i < start+thumb {
-			mark = styles.Status.Render("┃")
-		}
-		lines[i] = fit(lines[i], max(s.vp.Width-1, 1), 1) + mark
+		lines[i] = fit(lines[i], max(s.vp.Width-1, 1), 1)
 	}
+	addScrollbar(lines, s.vp.ScrollPercent(), s.vp.TotalLineCount())
 	return strings.Join(lines, "\n")
 }
 

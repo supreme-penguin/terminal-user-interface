@@ -6,7 +6,6 @@ import (
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
 	"terminal-user-interface/internal/tailscale"
@@ -31,9 +30,9 @@ type paletteItem struct {
 // palette is the searchable list of everything the app can do. While it is
 // open it takes all keys.
 type palette struct {
-	input  textinput.Model
-	items  []paletteItem
-	cursor int
+	input textinput.Model
+	items []paletteItem
+	list  listMenu
 }
 
 // runCommandMsg asks the Commands tab to run one of its commands.
@@ -123,18 +122,18 @@ func (p palette) handleKey(msg tea.KeyMsg, keys keyMap) (*palette, *paletteItem)
 	case msg.Type == tea.KeyEsc, key.Matches(msg, keys.Palette) && msg.Type != tea.KeyRunes:
 		return nil, nil
 	case msg.Type == tea.KeyEnter:
-		if p.cursor < len(list) {
-			return nil, &list[p.cursor]
+		if p.list.cursor < len(list) {
+			return nil, &list[p.list.cursor]
 		}
 	case msg.Type == tea.KeyUp:
-		p.cursor = max(p.cursor-1, 0)
+		p.list.move(-1, len(list))
 	case msg.Type == tea.KeyDown:
-		p.cursor = max(min(p.cursor+1, len(list)-1), 0)
+		p.list.move(1, len(list))
 	default:
 		before := p.input.Value()
 		p.input, _ = p.input.Update(msg)
 		if p.input.Value() != before {
-			p.cursor = 0
+			p.list.cursor = 0
 		}
 	}
 	return &p, nil
@@ -161,20 +160,13 @@ func (p palette) view(maxW, maxH int) string {
 	rows := max(min(paletteRows, maxH-8), 1) // 8: frame, input, hint, and blanks
 	list := p.matches()
 
-	lines := []string{p.input.View(), ""}
-	start, end := window(p.cursor, len(list), rows)
-	for i := start; i < end; i++ {
-		it := list[i]
-		label := "  " + styles.Value.Render(it.label)
-		if i == p.cursor {
-			label = styles.Selected.Render("› " + it.label)
-		}
-		label = ansi.Truncate(label, inner-len(it.hint)-1, "…")
-		gap := inner - lipgloss.Width(label) - lipgloss.Width(it.hint)
-		lines = append(lines, label+strings.Repeat(" ", max(gap, 0))+styles.Subtitle.Render(it.hint))
+	items := make([]listItem, len(list))
+	for i, it := range list {
+		items[i] = listItem{text: it.label, hint: it.hint}
 	}
+	lines := []string{p.input.View(), "", p.list.view(items, inner, rows, true)}
 	if len(list) == 0 {
-		lines = append(lines, styles.Subtitle.Render("Nothing matches."))
+		lines[2] = styles.Subtitle.Render("Nothing matches.")
 	}
 	body := fit(strings.Join(lines, "\n"), inner, rows+2)
 	hint := ansi.Truncate("enter: choose   ·   ↑/↓: move   ·   esc: close", inner, "…")

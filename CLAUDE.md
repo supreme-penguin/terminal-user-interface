@@ -33,7 +33,7 @@ The app is a Bubble Tea program that is a Tailscale client. It has two layers wi
 - **`internal/ui/keys.go`** is the single source of truth for keybindings. The footer and `?` help come from `keyMap`, so new keys must be added there.
 - **`internal/ui/styles.go`** holds the palette and Lip Gloss styles. Views reference `styles.X`; do not hard-code colors in views.
 
-- **Shared pieces** in `internal/ui`: `layout.go` (`fit`, `overlay`, `split`, `fitColumns`), `scroll.go` (`scrollArea`), `toast.go` (`notify`, `notifyError`), `statusbar.go`, `picker.go` (file browser). Use these before writing new layout code. Report the outcome of background work with a toast, so it is seen from any tab.
+- **Shared pieces** in `internal/ui`: `layout.go` (`fit`, `overlay`, `split`, `fitColumns`), `scroll.go` (`scrollArea`), `toast.go` (`notify`, `notifyError`), `statusbar.go`, `focus.go` (`focusGroup`, `fieldRow`), `list.go` (`listMenu`), `button.go`, `picker.go` (file browser). Use these before writing new layout code. Report the outcome of background work with a toast, so it is seen from any tab.
 
 Things that are easy to break:
 
@@ -41,7 +41,7 @@ Things that are easy to break:
 - A command that returns a message no tab handles fails silently. Tab-owned messages (`pingMsg`, `netcheckMsg`, `dnsMsg`) must be matched in the owning tab's `update`.
 - Tab-specific keys go in `keyMap` in `keys.go` and are listed by the tab's `help()`, so the footer shows only the keys that work on the current tab.
 - A tab that takes typed text returns `true` from `capturing()`. While it does, the root model skips global keys (`q`, `?`, `tab`, `r`) and sends them to the tab; only `ctrl+c` still quits. A modal (`modal.go`) takes every key until answered, with `ctrl+c` still quitting.
-- Anything that changes the tailnet goes through a confirmation modal. Preferences stage changes and show a before→after diff first; `--accept-risk` is only added after the user agrees to the risk prompt. Pick the modal strength by cost: plain, `danger: true` (only `y` confirms, `enter` cancels), or `confirmWord` (the user types a word) for public or wipe-everything actions.
+- Anything that changes the tailnet goes through a confirmation modal. Preferences stage changes and show a before→after diff first; `--accept-risk` is only added after the user agrees to the risk prompt. Pick the modal strength by cost: plain, `danger: true` (starts on Cancel, so `enter` cancels), or `confirmWord` (the user types a word) for public or wipe-everything actions.
 - Table cells must be plain text. `bubbles/table` cuts cells without understanding ANSI codes, so a styled cell loses its text on color terminals (tests run without color and will not show it).
 - Iterate peers with `Status.Machines()`, not `Status.Peer`, which includes funnel ingress nodes.
 - A tab that fetches its own data must handle `refreshMsg` (sent on `r`, and when the daemon recovers).

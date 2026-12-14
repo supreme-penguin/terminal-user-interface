@@ -68,3 +68,11 @@ Provides a crisp, clickable and keyboard-triggerable action button (e.g., `[ Sav
 2. **Narrow container**: Truncates long labels gracefully with `…` rather than wrapping a button across two lines.
 3. **Zero layout shift**: Focusing or disabling a button preserves exact cell width and height.
 4. **Monochrome terminals**: Focused button remains clearly distinguishable from unfocused buttons using bold/reverse/brackets.
+
+## Implementation Decisions (as built)
+These win where they differ from the draft above. Code: `internal/ui/button.go`.
+
+1. One line: `[ Label ]`, or `[›Label‹]` in bold on a colored background with focus. Dangerous actions use a red background.
+2. `enter` presses the focused button. Each action also has its own key.
+3. Used for Cancel and Confirm in dialogs, and Connect or Disconnect on the Dashboard.
+4. There is no loading or disabled state and no mouse click. A button that cannot act is not shown.

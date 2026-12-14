@@ -37,7 +37,7 @@ type commandsTab struct {
 
 	filter    textinput.Model
 	filtering bool
-	cursor    int
+	list      listMenu
 
 	argFor *tailscale.Command // command waiting for its one argument
 	arg    textinput.Model
@@ -132,7 +132,7 @@ func (c commandsTab) update(msg tea.Msg) (tab, tea.Cmd) {
 		c.filter.SetValue("")
 		for i, cmd := range c.visible() {
 			if cmd.Name == msg.name {
-				c.cursor = i
+				c.list.cursor = i
 			}
 		}
 		return c.start()
@@ -157,14 +157,10 @@ func (c commandsTab) onKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 	list := c.visible()
 	switch {
 	case key.Matches(msg, c.keys.Up):
-		if c.cursor > 0 {
-			c.cursor--
-		}
+		c.list.move(-1, len(list))
 		c.argErr = ""
 	case key.Matches(msg, c.keys.Down):
-		if c.cursor < len(list)-1 {
-			c.cursor++
-		}
+		c.list.move(1, len(list))
 		c.argErr = ""
 	case key.Matches(msg, c.keys.Filter):
 		c.filtering = true
@@ -177,7 +173,7 @@ func (c commandsTab) onKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 			return c, nil
 		}
 		c.filter.SetValue("")
-		c.cursor = 0
+		c.list.cursor = 0
 	case key.Matches(msg, c.keys.Run):
 		return c.start()
 	default:
@@ -189,11 +185,11 @@ func (c commandsTab) onKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 // start runs the selected command, asking for its argument first if it has one.
 func (c commandsTab) start() (tab, tea.Cmd) {
 	list := c.visible()
-	if c.busy || c.cursor >= len(list) {
+	if c.busy || c.list.cursor >= len(list) {
 		return c, nil
 	}
 	c.argErr = ""
-	cmd := list[c.cursor]
+	cmd := list[c.list.cursor]
 	if cmd.ArgHint == "" {
 		return c.run(cmd)
 	}
@@ -238,7 +234,7 @@ func (c commandsTab) onFilterKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 	}
 	var cmd tea.Cmd
 	c.filter, cmd = c.filter.Update(msg)
-	c.cursor = 0
+	c.list.cursor = 0
 	return c, cmd
 }
 
@@ -258,32 +254,27 @@ func (c commandsTab) run(cmd tailscale.Command) (tab, tea.Cmd) {
 func (c commandsTab) view(_ snapshot) string {
 	p := c.panes()
 	head := styles.Label.Render("Filter  ") + c.filter.View()
-	return fit(head, c.width, commandHeadRows) + "\n" + p.render(c.listView(p.leftH), c.outputView(p.rightW))
+	return fit(head, c.width, commandHeadRows) + "\n" + p.render(c.listView(p.leftW, p.leftH), c.outputView(p.rightW))
 }
 
-func (c commandsTab) listView(height int) string {
+func (c commandsTab) listView(width, height int) string {
 	list := c.visible()
 	if len(list) == 0 {
 		return styles.Subtitle.Render("No commands match.")
 	}
-	var lines []string
-	start, end := window(c.cursor, len(list), height)
-	for i := start; i < end; i++ {
-		if i == c.cursor {
-			lines = append(lines, styles.Selected.Render("› "+list[i].Name))
-		} else {
-			lines = append(lines, "  "+styles.Value.Render(list[i].Name))
-		}
+	items := make([]listItem, len(list))
+	for i, cmd := range list {
+		items[i].text = cmd.Name
 	}
-	return strings.Join(lines, "\n")
+	return c.list.view(items, width, height, !c.capturing())
 }
 
 // outputView is the second pane: what the selected command does, its
 // argument prompt, and the output of the last run.
 func (c commandsTab) outputView(width int) string {
 	desc := ""
-	if list := c.visible(); c.cursor < len(list) {
-		desc = list[c.cursor].Desc
+	if list := c.visible(); c.list.cursor < len(list) {
+		desc = list[c.list.cursor].Desc
 	}
 	prompt := ""
 	switch {

@@ -12,16 +12,57 @@ import (
 )
 
 // dashboard shows the local node's connection state and tailnet summary.
-// It has no state of its own: it renders the shared snapshot.
-type dashboard struct{}
+// Its one button connects or disconnects this machine.
+type dashboard struct {
+	client *tailscale.Client
+	keys   keyMap
+	state  string // backend state from the last poll; "" while it is unknown
+}
 
-func newDashboard() dashboard { return dashboard{} }
+func newDashboard(client *tailscale.Client, keys keyMap) dashboard {
+	return dashboard{client: client, keys: keys}
+}
 
 func (d dashboard) title() string { return "Dashboard" }
 
-func (d dashboard) update(msg tea.Msg) (tab, tea.Cmd) { return d, nil }
+func (d dashboard) update(msg tea.Msg) (tab, tea.Cmd) {
+	switch msg := msg.(type) {
+	case statusMsg:
+		d.state = ""
+		if msg.err == nil {
+			d.state = msg.status.BackendState
+		}
+	case tea.KeyMsg:
+		press := key.Matches(msg, d.keys.Press)
+		switch {
+		case d.state == "":
+			return d, nil // nothing to act on while the daemon does not answer
+		case d.state == "Running" && (press || key.Matches(msg, d.keys.Disconnect)):
+			return d, openModal(disconnectModal(d.client))
+		case d.state != "Running" && (press || key.Matches(msg, d.keys.Connect)):
+			return d, openModal(connectModal(d.client))
+		}
+	}
+	return d, nil
+}
 
-func (d dashboard) help() []key.Binding { return nil }
+// button is the action that fits the current state.
+func (d dashboard) button() button {
+	if d.state == "Running" {
+		return button{label: "Disconnect", danger: true}
+	}
+	return button{label: "Connect"}
+}
+
+func (d dashboard) help() []key.Binding {
+	switch d.state {
+	case "":
+		return nil
+	case "Running":
+		return []key.Binding{d.keys.Disconnect, d.keys.Press}
+	}
+	return []key.Binding{d.keys.Connect, d.keys.Press}
+}
 
 func (d dashboard) view(snap snapshot) string {
 	if !snap.loaded {
@@ -63,6 +104,9 @@ func (d dashboard) view(snap snapshot) string {
 		b.WriteString(styles.Label.Render(fmt.Sprintf("%-14s", r[0])))
 		b.WriteString(styles.Value.Render(r[1]))
 		b.WriteString("\n")
+	}
+	if d.state != "" {
+		b.WriteString("\n" + d.button().view(true))
 	}
 	return strings.TrimRight(b.String(), "\n")
 }

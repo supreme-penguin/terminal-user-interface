@@ -6,6 +6,20 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [v0.13.0] - 2026-12-14
+
+Shared focus, list, and button pieces, completing the checklist's starting options.
+
+### Added
+- The Dashboard has a Connect or Disconnect button, whichever fits the current state (`enter`, or `u` / `x`).
+- Dialogs have Cancel and Confirm buttons: `←`/`→` choose, `enter` presses. Destructive dialogs start on Cancel.
+- Drive: shares can be selected. `U` stops sharing the selected one and the dialog names its folder; `enter` copies it into the form.
+- Lists show a scrollbar when rows are hidden.
+
+### Changed
+- Logging out needs the word `logout` typed.
+- `↑`/`↓` wrap around in forms, and the focused field's label is highlighted.
+
 ## [v0.12.0] - 2026-12-14
 
 Find things faster: action search, file browser, and a better Peers view.

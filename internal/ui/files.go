@@ -39,9 +39,9 @@ type filesTab struct {
 	paths textinput.Model
 	dir   textinput.Model
 
-	focus   int     // 0 = peer, 1 = files, 2 = receive folder
-	browser *picker // non-nil while choosing files or the receive folder
-	editing bool    // a text field has focus and takes typed keys
+	focus   focusGroup // 0 = peer, 1 = files, 2 = receive folder
+	browser *picker    // non-nil while choosing files or the receive folder
+	editing bool       // a text field has focus and takes typed keys
 	busy    bool
 	spin    spinner.Model
 	result  string
@@ -58,7 +58,7 @@ func newFiles(client *tailscale.Client, keys keyMap) filesTab {
 	dir.CharLimit = 0
 
 	sp := spinner.New(spinner.WithSpinner(spinner.Dot))
-	return filesTab{client: client, keys: keys, paths: paths, dir: dir, spin: sp}
+	return filesTab{client: client, keys: keys, paths: paths, dir: dir, spin: sp, focus: newFocusGroup(3, 0)}
 }
 
 func (f filesTab) title() string { return "Files" }
@@ -140,15 +140,11 @@ func (f *filesTab) setHosts(s tailscale.Status) {
 func (f filesTab) onKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 	switch {
 	case key.Matches(msg, f.keys.Up):
-		if f.focus > 0 {
-			f.focus--
-		}
+		f.focus.move(-1)
 	case key.Matches(msg, f.keys.Down):
-		if f.focus < 2 {
-			f.focus++
-		}
+		f.focus.move(1)
 	case key.Matches(msg, f.keys.Edit):
-		switch f.focus {
+		switch f.focus.active {
 		case 0:
 			f.stepHost(1)
 		case 1:
@@ -159,9 +155,9 @@ func (f filesTab) onKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 			f.dir.Focus()
 			f.dir.CursorEnd()
 		}
-	case key.Matches(msg, f.keys.Next) && f.focus == 0:
+	case key.Matches(msg, f.keys.Next) && f.focus.is(0):
 		f.stepHost(1)
-	case key.Matches(msg, f.keys.Prev) && f.focus == 0:
+	case key.Matches(msg, f.keys.Prev) && f.focus.is(0):
 		f.stepHost(-1)
 	case key.Matches(msg, f.keys.Browse):
 		return f.browse(), nil
@@ -184,11 +180,11 @@ func (f *filesTab) stepHost(d int) {
 // browse opens the file browser for the focused row. From the peer row it
 // chooses files, the usual next step.
 func (f filesTab) browse() tab {
-	if f.focus == 2 {
+	if f.focus.is(2) {
 		f.browser = newPicker(expandHome(strings.TrimSpace(f.dir.Value())), true)
 		return f
 	}
-	f.focus = 1
+	f.focus.set(1)
 	start, _ := os.UserHomeDir()
 	if typed := splitPaths(f.paths.Value()); len(typed) > 0 {
 		start = filepath.Dir(expandHome(typed[len(typed)-1]))
@@ -204,7 +200,7 @@ func (f filesTab) onBrowseKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 		return f, nil
 	}
 	f.result = ""
-	if f.focus == 2 {
+	if f.focus.is(2) {
 		f.dir.SetValue(paths[0])
 	} else {
 		f.paths.SetValue(joinPaths(paths))
@@ -221,7 +217,7 @@ func (f filesTab) onEditKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 	}
 	f.result = "" // it described the old input
 	var cmd tea.Cmd
-	if f.focus == 1 {
+	if f.focus.is(1) {
 		f.paths, cmd = f.paths.Update(msg)
 	} else {
 		f.dir, cmd = f.dir.Update(msg)
@@ -295,11 +291,7 @@ func (f filesTab) view(_ snapshot) string {
 		return f.browser.view(f.width, f.height)
 	}
 	row := func(i int, label, value string) string {
-		marker := "  "
-		if f.focus == i {
-			marker = styles.Selected.Render("› ")
-		}
-		return marker + styles.Label.Render(fmt.Sprintf("%-12s", label)) + value + "\n"
+		return fieldRow(f.focus.is(i), label, 12, value) + "\n"
 	}
 
 	var b strings.Builder

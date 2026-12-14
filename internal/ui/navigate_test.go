@@ -39,7 +39,7 @@ func TestPaletteActionsKeepTheirConfirmation(t *testing.T) {
 	m = press(t, m, runeKey(':'))
 	m = typeText(t, m, "log out")
 	m = press(t, m, keyEnter)
-	if m.modal == nil || !m.modal.danger {
+	if m.modal == nil || m.modal.confirmWord != "logout" {
 		t.Fatal("log out must open its confirmation")
 	}
 	if hasCall(fake.Calls, []string{"logout"}) {

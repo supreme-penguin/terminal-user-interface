@@ -61,7 +61,7 @@ type prefsTab struct {
 	exits    []option // "(none)" plus machines offering to be exit nodes
 
 	staged  map[string]string // flag -> new value, only for values that differ
-	cursor  int
+	focus   focusGroup        // one control per row
 	editing bool
 	input   textinput.Model
 	result  string // outcome of the last action, shown under the list
@@ -70,7 +70,9 @@ type prefsTab struct {
 func newPrefs(client *tailscale.Client, keys keyMap) prefsTab {
 	in := newInput()
 	in.CharLimit = 63 // DNS label limit
-	return prefsTab{client: client, keys: keys, staged: map[string]string{}, input: in}
+	p := prefsTab{client: client, keys: keys, staged: map[string]string{}, input: in}
+	p.focus = newFocusGroup(len(p.rows()), 0)
+	return p
 }
 
 // title carries the number of unapplied changes, so they are visible from
@@ -230,18 +232,14 @@ func (p prefsTab) onKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 	rows := p.rows()
 	switch {
 	case key.Matches(msg, p.keys.Up):
-		if p.cursor > 0 {
-			p.cursor--
-		}
+		p.focus.move(-1)
 	case key.Matches(msg, p.keys.Down):
-		if p.cursor < len(rows)-1 {
-			p.cursor++
-		}
+		p.focus.move(1)
 	case key.Matches(msg, p.keys.Edit):
-		if !p.loaded || p.cursor >= len(rows) {
+		if !p.loaded || p.focus.active >= len(rows) {
 			return p, nil
 		}
-		return p.activate(rows[p.cursor])
+		return p.activate(rows[p.focus.active])
 	case key.Matches(msg, p.keys.Apply):
 		return p.review()
 	case key.Matches(msg, p.keys.Discard):
@@ -252,24 +250,15 @@ func (p prefsTab) onKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 		p.staged = map[string]string{}
 		p.result = "Discarded unapplied changes."
 	case key.Matches(msg, p.keys.Connect):
-		return p, openModal(&modal{
-			title: "Connect this machine?",
-			lines: []string{"It will be reachable from your tailnet."},
-			onYes: func() tea.Cmd { return p.action("up", p.client.Up) },
-		})
+		return p, openModal(connectModal(p.client))
 	case key.Matches(msg, p.keys.Disconnect):
-		return p, openModal(&modal{
-			title:  "Disconnect this machine?",
-			lines:  []string{"Other devices will stop reaching it until you connect again."},
-			danger: true,
-			onYes:  func() tea.Cmd { return p.action("down", p.client.Down) },
-		})
+		return p, openModal(disconnectModal(p.client))
 	case key.Matches(msg, p.keys.Logout):
 		return p, openModal(&modal{
-			title:  "Log out of Tailscale?",
-			lines:  []string{"This expires the node key. You will need to log in again to reconnect."},
-			danger: true,
-			onYes:  func() tea.Cmd { return p.action("logout", p.client.Logout) },
+			title:       "Log out of Tailscale?",
+			lines:       []string{"This expires the node key. You will need to log in again to reconnect."},
+			confirmWord: "logout",
+			onYes:       func() tea.Cmd { return runAction("logout", p.client.Logout) },
 		})
 	}
 	return p, nil
@@ -306,7 +295,7 @@ func (p prefsTab) activate(r prefRow) (tab, tea.Cmd) {
 func (p prefsTab) onEditKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 	switch msg.Type {
 	case tea.KeyEnter:
-		p.stage(p.rows()[p.cursor].flag, strings.TrimSpace(p.input.Value()))
+		p.stage(p.rows()[p.focus.active].flag, strings.TrimSpace(p.input.Value()))
 		p.editing = false
 		p.input.Blur()
 		return p, nil
@@ -357,7 +346,26 @@ func applyChanges(client *tailscale.Client, changes []tailscale.Change, risk str
 	}
 }
 
-func (p prefsTab) action(op string, fn func(context.Context) error) tea.Cmd {
+// connectModal and disconnectModal are shared with the Dashboard. The result
+// is an actionMsg, which the Preferences tab reports.
+func connectModal(client *tailscale.Client) *modal {
+	return &modal{
+		title: "Connect this machine?",
+		lines: []string{"It will be reachable from your tailnet."},
+		onYes: func() tea.Cmd { return runAction("up", client.Up) },
+	}
+}
+
+func disconnectModal(client *tailscale.Client) *modal {
+	return &modal{
+		title:  "Disconnect this machine?",
+		lines:  []string{"Other devices will stop reaching it until you connect again."},
+		danger: true,
+		onYes:  func() tea.Cmd { return runAction("down", client.Down) },
+	}
+}
+
+func runAction(op string, fn func(context.Context) error) tea.Cmd {
 	return func() tea.Msg {
 		return actionMsg{op: op, err: fn(context.Background())}
 	}
@@ -453,19 +461,11 @@ func (p prefsTab) view(snap snapshot) string {
 
 	var b strings.Builder
 	for i, r := range p.rows() {
-		marker := "  "
-		if i == p.cursor {
-			marker = styles.Selected.Render("› ")
+		val := styles.Value.Render(displayValue(r, p.value(r.flag)))
+		if p.editing && p.focus.is(i) {
+			val = p.input.View()
 		}
-		b.WriteString(marker)
-		b.WriteString(styles.Label.Render(fmt.Sprintf("%-14s", r.label)))
-
-		val := displayValue(r, p.value(r.flag))
-		if p.editing && i == p.cursor {
-			b.WriteString(p.input.View())
-		} else {
-			b.WriteString(styles.Value.Render(val))
-		}
+		b.WriteString(fieldRow(p.focus.is(i), r.label, 14, val))
 		if _, changed := p.staged[r.flag]; changed {
 			b.WriteString(styles.Warn.Render("  *"))
 		}
@@ -473,7 +473,7 @@ func (p prefsTab) view(snap snapshot) string {
 	}
 
 	b.WriteString("\n")
-	b.WriteString(styles.Subtitle.Render(p.rows()[p.cursor].desc))
+	b.WriteString(styles.Subtitle.Render(p.rows()[p.focus.active].desc))
 	b.WriteString("\n\n")
 	if p.err != nil {
 		b.WriteString(errorText(p.err))

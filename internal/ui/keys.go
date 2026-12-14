@@ -91,6 +91,8 @@ type keyMap struct {
 	Filter key.Binding // start typing a filter for the list
 	Cancel key.Binding // stop the running command, or clear the filter
 
+	Press key.Binding // dashboard: press the button
+
 	// Confirmation modal.
 	Yes key.Binding
 	No  key.Binding
@@ -164,7 +166,9 @@ func newKeyMap() keyMap {
 		Cancel: key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "cancel/clear filter")),
 		Filter: key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "filter")),
 
-		Yes: key.NewBinding(key.WithKeys("y", "enter"), key.WithHelp("y", "confirm")),
+		Press: key.NewBinding(key.WithKeys("enter", " "), key.WithHelp("enter", "press button")),
+
+		Yes: key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "confirm")),
 		No:  key.NewBinding(key.WithKeys("n", "esc"), key.WithHelp("n", "cancel")),
 	}
 }

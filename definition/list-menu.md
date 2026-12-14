@@ -73,3 +73,11 @@ Displays a scrollable, keyboard- and mouse-navigable list of actions, navigation
 2. **Empty or zero-match filter**: Renders a calm, centered empty-state message (`"No items found"`) inside allocated bounds.
 3. **Filter mode `q` / `?`**: Typing `"query?"` in `/` filter never triggers app quit or help overlay.
 4. **Height clamping**: Never overflows allocated `Height`, scrolling smoothly and showing pagination/scroll indicator when clipped.
+
+## Implementation Decisions (as built)
+These win where they differ from the draft above. Code: `listMenu` in `internal/ui/list.go`, used by Commands, the action palette, the file browser, and Drive.
+
+1. One line per item: text, and an optional muted hint at the right edge. Long text is cut with `…`.
+2. The cursor stops at the ends. The list scrolls to keep it near the middle, and a scrollbar shows when rows are hidden.
+3. The owner holds the items and the filter; `listMenu` holds only the cursor. The owner shows the empty message.
+4. There are no disabled items.

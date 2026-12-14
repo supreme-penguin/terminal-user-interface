@@ -44,6 +44,9 @@ internal/ui/
   toast.go                   short outcome messages
   statusbar.go               connection state strip
   palette.go                 ctrl+p action search
+  focus.go                   which control has focus
+  list.go                    selectable list
+  button.go                  buttons
   picker.go                  file and folder browser
   keys.go                    keybindings (also feed the help footer)
   styles.go                  palette and Lip Gloss styles
@@ -62,7 +65,7 @@ internal/ui/
 - Files: `←`/`→` pick a peer, `b` browses for files or the folder, `enter` edits a path, `s` sends, `g` receives into the folder.
 - Accounts: `enter` switches to the selected account, `R` removes it from this machine (both confirmed).
 - Preferences: `enter` changes a value, `a` reviews and applies staged changes, `esc` discards them. `u` connects, `x` disconnects, `L` logs out, all after confirmation.
-- Destructive dialogs confirm only with `y`; funnel and serve reset ask for a typed word.
+- Dialogs: `y` confirms, `n` or `esc` cancels, `←`/`→` choose a button. Destructive ones start on Cancel; funnel, serve reset, and log out ask for a typed word.
 - Errors show the failure kind and a hint for the next step.
 - `pgup`/`pgdn` and the mouse wheel scroll long text; `esc` dismisses messages.
 - Layout is re-centred on every `WindowSizeMsg`, so resizing works.

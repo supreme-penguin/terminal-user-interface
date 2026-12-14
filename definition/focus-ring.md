@@ -73,3 +73,11 @@ Gives the user immediate, unmistakable visual confirmation of **where they are**
 2. **Focused vs. Selected clarity**: In a split-pane with two lists, the inactive list keeps its highlighted row in a muted "inactive selection" style while only the active list shows the bright `Focused` ring.
 3. **Overlay dimming**: Opening a `modal-dialog` suppresses `Focused` appearance on underlying screen widgets.
 4. **Monochrome readability**: Focused controls remain clearly identifiable with `NO_COLOR=1`.
+
+## Implementation Decisions (as built)
+These win where they differ from the draft above. Code: `fieldRow` (`focus.go`), `listMenu.view` (`list.go`), `button.view` (`button.go`).
+
+1. Every focused control differs by a character as well as color: `›` before a field or list row, `[›Label‹]` instead of `[ Label ]` for a button.
+2. Focus never changes the width.
+3. A field with focus also has its label in the accent color. A list without focus keeps its `›` but loses the accent color.
+4. Behind a dialog all color is removed, so only the dialog shows focus. Containers do not show focus-within.

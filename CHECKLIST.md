@@ -15,7 +15,7 @@ Items within each group are ordered by priority, highest first. Priority reflect
 - [ ] **[Grid](definition/grid.md)**: Aligns widgets into structured rows and columns.
 
 ## Input & Controls
-- [ ] **[Button](definition/button.md)**: Triggerable element activated via keyboard or mouse.
+- [x] **[Button](definition/button.md)**: Triggerable element activated via keyboard or mouse.
 - [x] **[Text Input](definition/text-input.md)**: Single-line field for typing short text.
 - [ ] **[Checkbox](definition/checkbox.md)**: Toggleable box for boolean or multi-select options.
 - [ ] **[Radio Group](definition/radio-group.md)**: Mutually exclusive selection from a small list.
@@ -24,7 +24,7 @@ Items within each group are ordered by priority, highest first. Priority reflect
 - [ ] **[Slider](definition/slider.md)**: Adjusts a numeric value along a range.
 
 ## Data Display
-- [ ] **[List / Menu](definition/list-menu.md)**: Scrollable, selectable list of items or actions.
+- [x] **[List / Menu](definition/list-menu.md)**: Scrollable, selectable list of items or actions.
 - [ ] **[Log / Stream Viewer](definition/log-stream-viewer.md)**: Auto-scrolling pane for real-time output or logs.
 - [ ] **[Progress Bar](definition/progress-bar.md)**: Visualizes completion percentage of a running task.
 - [x] **[Spinner](definition/spinner.md)**: Animated indicator for ongoing indeterminate background work.
@@ -35,7 +35,7 @@ Items within each group are ordered by priority, highest first. Priority reflect
 
 ## Navigation & Feedback
 - [x] **[Keybind Hints](definition/keybind-hints.md)**: Displays available keyboard shortcuts for current context.
-- [ ] **[Focus Ring / Highlight](definition/focus-ring.md)**: Visual indicator showing which widget is active.
+- [x] **[Focus Ring / Highlight](definition/focus-ring.md)**: Visual indicator showing which widget is active.
 - [x] **[Toast / Notification](definition/toast-notification.md)**: Temporary popup message for status or errors.
 - [x] **[Command Palette](definition/command-palette.md)**: Searchable popup for quickly running any action.
 - [ ] **[Breadcrumb](definition/breadcrumb.md)**: Shows current navigation path in nested views.
@@ -43,7 +43,7 @@ Items within each group are ordered by priority, highest first. Priority reflect
 
 ## Core Architecture & Utilities
 - [x] **[Event Loop](definition/event-loop.md)**: Handles keyboard, mouse, resize, and tick events.
-- [ ] **[Focus Manager](definition/focus-manager.md)**: Tracks and cycles keyboard focus between widgets.
+- [x] **[Focus Manager](definition/focus-manager.md)**: Tracks and cycles keyboard focus between widgets.
 - [x] **[Theme / Style Engine](definition/theme-style-engine.md)**: Manages colors, borders, padding, and text attributes.
 - [x] **[Terminal Backend](definition/terminal-backend.md)**: Abstracts raw mode, alternate screen, and ANSI codes.
 - [x] **[Diff Renderer](definition/diff-renderer.md)**: Redraws only changed cells to prevent flicker.
@@ -57,6 +57,10 @@ Built (checked above), with where each one lives:
 - Scrollable Area: `internal/ui/scroll.go`.
 - Toast / Notification: `internal/ui/toast.go`.
 - Split Pane: `split` in `internal/ui/layout.go` (Peers, Commands). Fixed proportions, no resizing.
+- Focus Manager: `focusGroup` in `internal/ui/focus.go`.
+- Focus Ring / Highlight: `fieldRow` (`focus.go`), and the focused styles in `list.go` and `button.go`.
+- List / Menu: `internal/ui/list.go` (Commands, action palette, file browser, Drive).
+- Button: `internal/ui/button.go` (dialogs, Dashboard).
 - Command Palette: `internal/ui/palette.go` (`ctrl+p`).
 - Text Input: `internal/ui/input.go` (`newInput`, a `bubbles/textinput` with a static cursor).
 - Spinner: `internal/ui/files.go`, `internal/ui/commands.go`.
@@ -66,12 +70,13 @@ Built (checked above), with where each one lives:
 
 Partly built, not checked:
 - Checkbox, Radio Group, Dropdown / Select: preferences use on/off rows and value cycling (`internal/ui/prefs.go`), not these widgets.
-- List / Menu, Table / Data Grid: tables are `bubbles/table`; columns adapt to the width (`fitColumns`), but there are no sortable headers.
-- Focus Ring / Highlight, Focus Manager: focus is a `›` marker and a tab index, with no shared focus model.
+- Table / Data Grid: tables are `bubbles/table`; columns adapt to the width (`fitColumns`), but there are no sortable headers.
 
-Not started: Button, Grid, Text Area, Slider, Log / Stream Viewer, Progress Bar, Markdown / Rich Text, Tree View, Sparkline / Chart, Breadcrumb, Tooltip.
+Not started: Grid, Text Area, Slider, Log / Stream Viewer, Progress Bar, Markdown / Rich Text, Tree View, Sparkline / Chart, Breadcrumb, Tooltip.
 
 ## Starting Options
+
+All three are done as of v0.13.0.
 
 1. **Foundation first** — Focus Manager, Focus Ring / Highlight, Box / Panel. Everything interactive depends on knowing which widget has focus and having a container to draw it in. Highest effort up front, but unblocks every input and navigation element.
 2. **Menu first** — Status Bar, Keybind Hints, List / Menu. Extends the existing menu screen in `internal/ui`, so it's the smallest change and immediately visible. Low risk, but it doesn't yet add new interaction capability.

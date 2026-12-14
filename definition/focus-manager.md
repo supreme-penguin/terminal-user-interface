@@ -83,3 +83,12 @@ Tracks which container, section, or interactive widget currently holds keyboard 
 3. **Nested overlays**: Opening `dropdown-select` or confirmation `modal-dialog` inside another `modal-dialog` pushes a second scope; closing restores focus to the exact trigger control in the outer modal.
 4. **Wrapped `bubbles` sync**: Transitioning focus between two `text-input` widgets reliably blurs the previous `bubbles/textinput` cursor and focuses the new one.
 5. **Pure unit testability**: Scope stack, tab cycling, `FocusWithin` ancestry, and edge transitions can be verified in isolation without starting a terminal.
+
+## Implementation Decisions (as built)
+These win where they differ from the draft above. Code: `focusGroup` in `internal/ui/focus.go`.
+
+1. There is one `focusGroup` per form or dialog, not one app-wide registry. The root model already routes keys in scope order (dialog, action palette, active tab), so closing an overlay returns focus without a scope stack.
+2. `move(±1)` wraps and skips disabled controls. Disabling the focused control moves focus on. With everything disabled, nothing has focus.
+3. `↑`/`↓` move between fields, because `tab` switches tabs (see `tabs.md`). In a dialog, `←`/`→` and `tab` move between buttons.
+4. Text capture is the tab's `capturing()`.
+5. Used by Preferences, Files, Serve, Drive, and dialogs.

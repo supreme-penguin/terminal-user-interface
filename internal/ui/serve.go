@@ -42,8 +42,8 @@ type serveTab struct {
 
 	port   textinput.Model
 	domain textinput.Model
-	focus  int  // 0 = port, 1 = cert domain
-	typing bool // a field has focus and takes typed keys
+	focus  focusGroup // 0 = port, 1 = cert domain
+	typing bool       // a field has focus and takes typed keys
 }
 
 func newServe(client *tailscale.Client, keys keyMap) serveTab {
@@ -56,7 +56,7 @@ func newServe(client *tailscale.Client, keys keyMap) serveTab {
 	domain.Placeholder = "this node's name"
 	domain.CharLimit = 253
 	domain.Width = 40
-	return serveTab{client: client, keys: keys, port: port, domain: domain}
+	return serveTab{client: client, keys: keys, port: port, domain: domain, focus: newFocusGroup(2, 0)}
 }
 
 func (s serveTab) title() string { return "Serve" }
@@ -131,16 +131,12 @@ func (s serveTab) fetch() tea.Cmd {
 func (s serveTab) onKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 	switch {
 	case key.Matches(msg, s.keys.Up):
-		if s.focus > 0 {
-			s.focus--
-		}
+		s.focus.move(-1)
 	case key.Matches(msg, s.keys.Down):
-		if s.focus < 1 {
-			s.focus++
-		}
+		s.focus.move(1)
 	case key.Matches(msg, s.keys.Edit):
 		s.typing = true
-		if s.focus == 0 {
+		if s.focus.is(0) {
 			s.port.Focus()
 		} else {
 			s.domain.Focus()
@@ -179,7 +175,7 @@ func (s serveTab) onTypingKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 	}
 	s.result = "" // it described the old input
 	var cmd tea.Cmd
-	if s.focus == 0 {
+	if s.focus.is(0) {
 		s.port, cmd = s.port.Update(msg)
 	} else {
 		s.domain, cmd = s.domain.Update(msg)
@@ -288,11 +284,7 @@ func (s serveTab) view(_ snapshot) string {
 	b.WriteString(s.listing.view())
 	b.WriteString("\n\n")
 	row := func(i int, label string, in textinput.Model) {
-		marker := "  "
-		if s.focus == i {
-			marker = styles.Selected.Render("› ")
-		}
-		b.WriteString(marker + styles.Label.Render(fmt.Sprintf("%-14s", label)) + in.View() + "\n")
+		b.WriteString(fieldRow(s.focus.is(i), label, 14, in.View()) + "\n")
 	}
 	row(0, "Port", s.port)
 	row(1, "Cert domain", s.domain)

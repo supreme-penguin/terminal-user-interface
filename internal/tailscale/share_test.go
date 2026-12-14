@@ -92,3 +92,15 @@ func TestDriveShareAndCertArgs(t *testing.T) {
 		t.Fatal("invalid share name must be refused")
 	}
 }
+
+func TestParseShares(t *testing.T) {
+	got := ParseShares("name     path             as\n----     ----             --\ndocs     /home/u/My Docs  u\nmy pics  /pics            u\n")
+	if len(got) != 2 || got[0] != (Share{"docs", "/home/u/My Docs"}) || got[1] != (Share{"my pics", "/pics"}) {
+		t.Errorf("ParseShares = %+v", got)
+	}
+	for _, text := range []string{"", "Some message the CLI prints", "docs  /a\nsomething else"} {
+		if got := ParseShares(text); got != nil {
+			t.Errorf("ParseShares(%q) = %+v, want nil", text, got)
+		}
+	}
+}
