@@ -149,6 +149,12 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		case key.Matches(msg, m.keys.Refresh):
 			return m, m.fetchStatus()
+		case key.Matches(msg, m.keys.NextTabAlt):
+			m.active = (m.active + 1) % len(m.tabs)
+			return m, nil
+		case key.Matches(msg, m.keys.PrevTabAlt):
+			m.active = (m.active - 1 + len(m.tabs)) % len(m.tabs)
+			return m, nil
 		}
 	}
 

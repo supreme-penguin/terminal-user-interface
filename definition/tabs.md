@@ -78,6 +78,7 @@ These decisions were made while building the Tailscale client. Where they differ
 5. **A modal takes every key until it is answered.** `y` or `enter` confirms, `n` or `esc` cancels, and `ctrl+c` still quits.
 6. **No hidden focus.** There's no focus manager yet. Focus is the active tab plus a `›` marker on the row or field in that tab. Keys go only to the active tab, so an inactive tab can't receive input.
 7. **No mouse navigation** yet. The tab bar is keyboard only.
+8. **Bracket alternates**: `[` goes to the previous tab and `]` to the next, as a fallback for terminals that do not send `shift+tab`. They work only when no text field has focus, so brackets can still be typed in a field. `tab` and `shift+tab` work everywhere.
 
 ### Tab bar
 - The bar is drawn on one row and centred on the active tab. When tabs are off-screen, `‹` (left) and `›` (right) show which way they are. The budget is the window width minus 4 cells for those markers, and each extra tab costs its width plus one separator.

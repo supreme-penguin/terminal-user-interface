@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -39,5 +40,28 @@ func TestShiftTabLeavesTextField(t *testing.T) {
 	m = press(t, m, tea.KeyMsg{Type: tea.KeyShiftTab})
 	if m.active != 4 {
 		t.Fatalf("shift+tab from Files went to tab %d, want 4 (Preferences)", m.active)
+	}
+}
+
+// Plain brackets switch tabs when no text field has focus, and are typed when one does.
+func TestBracketsSwitchTabsOnlyOutsideFields(t *testing.T) {
+	m := loaded(t, nil)
+	m = press(t, m, runeKey(']'))
+	if m.active != 1 {
+		t.Fatalf("] should go to the next tab, active = %d", m.active)
+	}
+	m = press(t, m, runeKey('['))
+	if m.active != 0 {
+		t.Fatalf("[ should go to the previous tab, active = %d", m.active)
+	}
+	for i := 0; i < 5; i++ { // Files, then focus the path field and start typing
+		m = press(t, m, tea.KeyMsg{Type: tea.KeyTab})
+	}
+	m = press(t, m, tea.KeyMsg{Type: tea.KeyDown})
+	m = press(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	before := m.active
+	m = press(t, m, runeKey('['))
+	if m.active != before || !strings.Contains(m.tabs[m.active].(filesTab).paths.Value(), "[") {
+		t.Fatalf("[ inside a text field must be typed, not switch tabs (active %d)", m.active)
 	}
 }

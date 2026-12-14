@@ -6,6 +6,11 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [v0.9.2] - 2026-12-14
+
+### Added
+- `[` and `]` switch to the previous and next tab when no text field has focus. They are a fallback for terminals that do not send `shift+tab`. In a text field they are typed as normal characters.
+
 ## [v0.9.1] - 2026-12-14
 
 Fixes from first use: full-screen layout and tab navigation.
