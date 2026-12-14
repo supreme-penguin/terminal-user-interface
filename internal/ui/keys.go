@@ -40,6 +40,17 @@ type keyMap struct {
 	// Accounts tab.
 	Remove key.Binding // remove the selected account from this machine
 
+	// Serve tab.
+	Serve  key.Binding // share a local port on the tailnet
+	Funnel key.Binding // share a local port on the public internet
+	Cert   key.Binding // fetch a TLS certificate to files
+	Reset  key.Binding // remove all serve configuration
+
+	// Drive tab.
+	Share   key.Binding // share a folder
+	Unshare key.Binding // stop sharing a folder by name
+	Reload  key.Binding // re-read the share list
+
 	// Confirmation modal.
 	Yes key.Binding
 	No  key.Binding
@@ -73,6 +84,14 @@ func newKeyMap() keyMap {
 		Send:    key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "send files")),
 		Receive: key.NewBinding(key.WithKeys("g"), key.WithHelp("g", "receive files")),
 		Remove:  key.NewBinding(key.WithKeys("R"), key.WithHelp("R", "remove account")),
+
+		Serve:   key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "serve port")),
+		Funnel:  key.NewBinding(key.WithKeys("f"), key.WithHelp("f", "funnel port")),
+		Cert:    key.NewBinding(key.WithKeys("c"), key.WithHelp("c", "get cert")),
+		Reset:   key.NewBinding(key.WithKeys("X"), key.WithHelp("X", "reset serve")),
+		Share:   key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "share folder")),
+		Unshare: key.NewBinding(key.WithKeys("U"), key.WithHelp("U", "unshare")),
+		Reload:  key.NewBinding(key.WithKeys("l"), key.WithHelp("l", "reload")),
 
 		Yes: key.NewBinding(key.WithKeys("y", "enter"), key.WithHelp("y", "confirm")),
 		No:  key.NewBinding(key.WithKeys("n", "esc"), key.WithHelp("n", "cancel")),

@@ -66,9 +66,8 @@ type prefsTab struct {
 }
 
 func newPrefs(client *tailscale.Client, keys keyMap) prefsTab {
-	in := textinput.New()
+	in := newInput()
 	in.CharLimit = 63 // DNS label limit
-	in.Prompt = ""
 	return prefsTab{client: client, keys: keys, staged: map[string]string{}, input: in}
 }
 

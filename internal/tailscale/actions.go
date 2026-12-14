@@ -53,3 +53,7 @@ func (c *Client) Logout(ctx context.Context) error {
 	_, err := c.RunTimeout(ctx, 15*time.Second, "logout")
 	return err
 }
+
+// errInvalidPort and errInvalidArg report inputs refused before the CLI runs.
+func errInvalidPort(s string) error   { return fmt.Errorf("invalid port %q", s) }
+func errInvalidArg(what string) error { return fmt.Errorf("invalid %s", what) }

@@ -6,6 +6,23 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [v0.7.0] - 2026-12-14
+
+Phase 7: serve, funnel, drive, and certificates.
+
+### Added
+- Serve tab: lists what this node shares (`serve status --json`), with public Funnel entries flagged `PUBLIC`. `s` shares a port on the tailnet, `f` publishes a port on the internet, `c` writes a TLS certificate and key, and `X` resets serve settings. Each one asks first; `f` names the public URL.
+- Drive tab: lists shares (`drive list`), `s` shares a folder under a checked name, `U` stops sharing a name, `l` reloads. Share names and folders are checked before the CLI runs.
+- Tab bar scrolls around the active tab on narrow terminals, so all tabs stay reachable.
+- `tailscale` package: `ServeStatus`, `ServeStart`, `ServeReset`, `CertFiles`, `DriveList`, `DriveShare`, `DriveUnshare`, `ValidShareName`, with tests.
+
+### Changed
+- Text fields use a static cursor (`newInput`). The blink timer made tests slow and redraws the screen for no benefit in a form.
+
+### Notes
+- Drive depends on the tailnet's `drive:share` ACL attribute. Without it, the tab shows the CLI's message with the operator hint.
+- Certificates are written to `~/tailscale-certs/`, and the key file is written with the same permissions as the other files there.
+
 ## [v0.6.0] - 2026-12-14
 
 Phase 6: remote sessions (ssh and nc).

@@ -51,11 +51,10 @@ func newPeers(client *tailscale.Client, keys keyMap) peersTab {
 		{Title: "State", Width: 8},
 		{Title: "Path", Width: 12},
 	}
-	port := textinput.New()
+	port := newInput()
 	port.Placeholder = "port"
 	port.CharLimit = 5
 	port.Width = 8
-	port.Prompt = ""
 	return peersTab{
 		client: client,
 		keys:   keys,

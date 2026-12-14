@@ -51,6 +51,8 @@ func New(client *tailscale.Client) Model {
 			newPrefs(client, keys),
 			newFiles(client, keys),
 			newAccounts(client, keys),
+			newServe(client, keys),
+			newDrive(client, keys),
 		},
 		keys: keys,
 		help: help.New(),
@@ -195,16 +197,49 @@ func (m Model) View() string {
 	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, content)
 }
 
+// tabBarView draws as many tabs as fit, centred on the active one. Markers
+// show when there are tabs off either side.
 func (m Model) tabBarView() string {
-	parts := make([]string, 0, len(m.tabs))
+	labels := make([]string, len(m.tabs))
+	widths := make([]int, len(m.tabs))
 	for i, t := range m.tabs {
 		if i == m.active {
-			parts = append(parts, styles.TabActive.Render(t.title()))
+			labels[i] = styles.TabActive.Render(t.title())
 		} else {
-			parts = append(parts, styles.TabInactive.Render(t.title()))
+			labels[i] = styles.TabInactive.Render(t.title())
+		}
+		widths[i] = lipgloss.Width(labels[i])
+	}
+
+	budget := m.width - 6 // room for the "‹" and "›" markers
+	start, end := m.active, m.active+1
+	used := widths[m.active]
+	for {
+		grew := false
+		if start > 0 && used+widths[start-1] <= budget {
+			start--
+			used += widths[start]
+			grew = true
+		}
+		if end < len(m.tabs) && used+widths[end] <= budget {
+			used += widths[end]
+			end++
+			grew = true
+		}
+		if !grew {
+			break
 		}
 	}
-	return strings.Join(parts, " ")
+
+	var b strings.Builder
+	if start > 0 {
+		b.WriteString(styles.Subtitle.Render("‹ "))
+	}
+	b.WriteString(strings.Join(labels[start:end], " "))
+	if end < len(m.tabs) {
+		b.WriteString(styles.Subtitle.Render(" ›"))
+	}
+	return b.String()
 }
 
 func (m Model) footerView() string {

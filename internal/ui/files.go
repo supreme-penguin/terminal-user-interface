@@ -45,16 +45,14 @@ type filesTab struct {
 }
 
 func newFiles(client *tailscale.Client, keys keyMap) filesTab {
-	paths := textinput.New()
+	paths := newInput()
 	paths.Placeholder = "file1.txt photo.jpg"
 	paths.CharLimit = 0
-	paths.Prompt = ""
 
 	home, _ := os.UserHomeDir()
-	dir := textinput.New()
+	dir := newInput()
 	dir.SetValue(filepath.Join(home, "Downloads"))
 	dir.CharLimit = 0
-	dir.Prompt = ""
 
 	sp := spinner.New(spinner.WithSpinner(spinner.Dot))
 	return filesTab{client: client, keys: keys, paths: paths, dir: dir, spin: sp}
