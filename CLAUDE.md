@@ -15,27 +15,30 @@ make fmt      # gofmt -s -w .
 make tidy     # go mod tidy
 ```
 
-There are currently no `_test.go` files. To run a single test once one exists:
-`go test -run TestName ./internal/ui` (or `-run TestName/subtest` for subtests).
+Run a single test with `go test -run TestName ./internal/ui` (or `-run TestName/subtest`).
+Tests never touch a real tailnet: `internal/tailscale` tests use `FakeRunner` and fixtures in `testdata/`.
+
+## Versioning and releases
+
+Semantic versioning, tagged `vX.Y.Z` on the commit that ships. `CHANGELOG.md` (Keep a Changelog format) gets an entry per release; `v0.0.0` is the starter baseline. Work happens on `feat/tailscale-tui`, pushed to `origin` after each phase.
 
 Logs go to `$XDG_CACHE_HOME/terminal-user-interface/app.log` (usually `~/.cache/...`). Because the TUI owns stdout/stderr, use `log` calls for debugging and `tail -f` that file. Do not `fmt.Print` from inside the app.
 
 ## Architecture
 
-The app is a single Bubble Tea program. Understanding it means reading three files together:
+The app is a Bubble Tea program that is a Tailscale client. It has two layers with a hard boundary between them:
 
-- **`main.go`** builds the program: `tea.NewProgram(ui.New(), tea.WithAltScreen(), tea.WithMouseCellMotion())`, and sets up file-based logging before the program starts. Anything that touches the terminal must go through Bubble Tea, not around it.
-- **`internal/ui/model.go`** is the whole Elm loop. `Model` holds all state; `Update` dispatches `tea.WindowSizeMsg` and `tea.KeyMsg`; `handleKey` runs global keys first (ctrl+c always quits, `q` quits only on the menu, `?` toggles full help), then delegates to `handleMenuKey` or per-screen handling by the `screen` enum. `View` picks a body by screen, wraps it in a header/box/footer, and centers it with `lipgloss.Place` over the full window size.
-- **`internal/ui/keys.go`** is the single source of truth for keybindings. The footer and the `?` expanded help are both generated from `keyMap` via `ShortHelp`/`FullHelp`. Any new key handling must add a binding there, or it will not appear in help.
-- **`internal/ui/styles.go`** holds the palette and Lip Gloss styles (adaptive for light/dark terminals). Views reference `styles.X`; do not hard-code colors in views.
+- **`internal/tailscale/`** wraps the `tailscale` CLI and imports nothing from the UI. `Runner` executes commands (`ExecRunner` for the real binary, `FakeRunner` for tests). `Client` returns typed results and gives every call a deadline, because a stopped `tailscaled` hangs rather than failing. `Classify` turns failures into `*Error` values with a `Kind` and a `Hint`. Shell out to the CLI; do not talk to the daemon socket directly.
+- **`internal/ui/`** is the Elm loop. `main.go` builds the program with `ui.New(tailscale.NewClient())`. `Model` (in `model.go`) owns the top-level tabs and the global keys. Each tab implements the `tab` interface in `tab.go` (`title`, `init`, `refresh`, `update`, `view`). Non-key messages are sent to every tab, and each tab ignores messages it does not own. Polling is a `tea.Tick` per tab; the dashboard polls `status --json` every 3 s.
+- **`internal/ui/keys.go`** is the single source of truth for keybindings. The footer and `?` help come from `keyMap`, so new keys must be added there.
+- **`internal/ui/styles.go`** holds the palette and Lip Gloss styles. Views reference `styles.X`; do not hard-code colors in views.
 
-Things that span the files and are easy to break:
+Things that are easy to break:
 
-- Menu selection is by **title string** (`switch menuItems[m.cursor].title`), not by index. Renaming a menu item silently breaks its action.
-- The status line is cleared at the top of every key press in `Update`, so a status message lasts one keystroke.
-- The main menu's `q` quit and the About screen's `esc`/`backspace`/`enter` back behavior are intentionally different by screen; keep that guard when adding screens.
+- Messages from async commands (`statusMsg`, `pollMsg`) must be routed through `Update` to the tabs; a command that returns a message nobody handles fails silently.
+- Keys are global until there are text inputs; once a screen has a text field, `q` must stop quitting while that field has focus.
 
-`README.md` has the step-by-step for adding a screen.
+`README.md` has the step-by-step for adding a tab.
 
 ## CHECKLIST.md
 

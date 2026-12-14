@@ -6,6 +6,21 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [v0.2.0] - 2026-12-14
+
+Phase 2: UI shell and the read-only dashboard.
+
+### Added
+- Tab architecture: each screen implements the `tab` interface; the root model routes messages to tabs.
+- Dashboard tab: polls `tailscale status --json` every 3 s and shows state, this machine, Tailscale IPs, tailnet, peers online, and version.
+- `r` refreshes now; `tab` / `shift+tab` switch tabs.
+- Error panel with the failure kind and a hint (daemon down, permission denied, and so on). Keeps the last known state visible when a poll fails.
+- Tests for key handling, help toggling, rendering, and error display.
+
+### Changed
+- The starter menu (Hello, Settings, About) is replaced by the tab bar. `q` now quits from any screen; this will be guarded once a screen has text input.
+- `ui.New` takes a `*tailscale.Client`.
+
 ## [v0.1.0] - 2026-12-14
 
 Phase 1: foundation for the Tailscale client. No UI changes yet.

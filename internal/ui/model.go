@@ -8,49 +8,37 @@ import (
 	"github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+
+	"terminal-user-interface/internal/tailscale"
 )
 
-type screen int
-
-const (
-	screenMenu screen = iota
-	screenAbout
-)
-
-type menuItem struct {
-	title string
-	desc  string
-}
-
-var menuItems = []menuItem{
-	{"Hello", "Show a friendly greeting"},
-	{"Settings", "Placeholder for your preferences"},
-	{"About", "What this app is and how it's built"},
-	{"Quit", "Exit the application"},
-}
-
-// Model is the root Bubble Tea model.
+// Model is the root Bubble Tea model. It owns the tabs and the global keys.
 type Model struct {
 	width, height int
-	screen        screen
-	cursor        int
-	status        string
+	tabs          []tab
+	active        int
 	keys          keyMap
 	help          help.Model
 	showFullHelp  bool
 }
 
-// New returns the initial model.
-func New() Model {
+// New returns the initial model for the given Tailscale client.
+func New(client *tailscale.Client) Model {
 	return Model{
-		screen: screenMenu,
-		keys:   newKeyMap(),
-		help:   help.New(),
+		tabs: []tab{newDashboard(client)},
+		keys: newKeyMap(),
+		help: help.New(),
 	}
 }
 
-// Init is called once when the program starts.
-func (m Model) Init() tea.Cmd { return nil }
+// Init starts every tab (first fetches and polling timers).
+func (m Model) Init() tea.Cmd {
+	cmds := make([]tea.Cmd, 0, len(m.tabs))
+	for _, t := range m.tabs {
+		cmds = append(cmds, t.init())
+	}
+	return tea.Batch(cmds...)
+}
 
 // Update handles messages and returns the next model state.
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -61,120 +49,71 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case tea.KeyMsg:
-		m.status = ""
 		return m.handleKey(msg)
 	}
-	return m, nil
+
+	// Non-key messages (poll ticks, async results) go to every tab; each tab
+	// ignores the ones it does not own.
+	tabs := make([]tab, len(m.tabs))
+	cmds := make([]tea.Cmd, len(m.tabs))
+	for i, t := range m.tabs {
+		tabs[i], cmds[i] = t.update(msg)
+	}
+	m.tabs = tabs
+	return m, tea.Batch(cmds...)
 }
 
 func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	// ctrl+c always quits; "q" quits only from the menu so it can't
-	// accidentally exit while reading a sub-screen.
-	if msg.String() == "ctrl+c" || (m.screen == screenMenu && key.Matches(msg, m.keys.Quit)) {
-		return m, tea.Quit
-	}
-
-	if key.Matches(msg, m.keys.Help) {
-		m.showFullHelp = !m.showFullHelp
-		return m, nil
-	}
-
-	switch m.screen {
-	case screenMenu:
-		return m.handleMenuKey(msg)
-	case screenAbout:
-		if key.Matches(msg, m.keys.Back, m.keys.Select) {
-			m.screen = screenMenu
-		}
-	}
-	return m, nil
-}
-
-func (m Model) handleMenuKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch {
-	case key.Matches(msg, m.keys.Up):
-		if m.cursor > 0 {
-			m.cursor--
-		}
-	case key.Matches(msg, m.keys.Down):
-		if m.cursor < len(menuItems)-1 {
-			m.cursor++
-		}
-	case key.Matches(msg, m.keys.Select):
-		switch menuItems[m.cursor].title {
-		case "Hello":
-			m.status = "Hello from the terminal! 👋"
-		case "Settings":
-			m.status = "Settings aren't wired up yet."
-		case "About":
-			m.screen = screenAbout
-		case "Quit":
-			return m, tea.Quit
-		}
+	case key.Matches(msg, m.keys.Quit):
+		return m, tea.Quit
+	case key.Matches(msg, m.keys.Help):
+		m.showFullHelp = !m.showFullHelp
+	case key.Matches(msg, m.keys.NextTab):
+		m.active = (m.active + 1) % len(m.tabs)
+	case key.Matches(msg, m.keys.PrevTab):
+		m.active = (m.active - 1 + len(m.tabs)) % len(m.tabs)
+	case key.Matches(msg, m.keys.Refresh):
+		return m, m.tabs[m.active].refresh()
 	}
 	return m, nil
 }
 
-// View renders the current screen.
+// View renders the whole screen: title, tab bar, body box, and footer.
 func (m Model) View() string {
 	if m.width == 0 {
 		return "loading…"
 	}
 
-	var body string
-	switch m.screen {
-	case screenAbout:
-		body = m.aboutView()
-	default:
-		body = m.menuView()
+	// The box has its own border and padding, so the content is narrower.
+	bodyWidth := m.width - 12
+	if bodyWidth < 20 {
+		bodyWidth = 20
 	}
 
-	header := styles.Title.Render("Terminal User Interface")
-	footer := m.footerView()
-
 	content := lipgloss.JoinVertical(lipgloss.Left,
-		header,
+		styles.Title.Render("Tailscale"),
 		"",
-		styles.Box.Render(body),
+		m.tabBarView(),
 		"",
-		footer,
+		styles.Box.Render(m.tabs[m.active].view(bodyWidth)),
+		"",
+		m.footerView(),
 	)
 
 	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, content)
 }
 
-func (m Model) menuView() string {
-	var b strings.Builder
-	for i, item := range menuItems {
-		if i == m.cursor {
-			b.WriteString(styles.Selected.Render("› " + item.title))
+func (m Model) tabBarView() string {
+	parts := make([]string, 0, len(m.tabs))
+	for i, t := range m.tabs {
+		if i == m.active {
+			parts = append(parts, styles.TabActive.Render(t.title()))
 		} else {
-			b.WriteString(styles.Item.Render(item.title))
-		}
-		b.WriteString("\n")
-		if i == m.cursor {
-			b.WriteString(styles.Desc.Render(item.desc))
-			b.WriteString("\n")
+			parts = append(parts, styles.TabInactive.Render(t.title()))
 		}
 	}
-	if m.status != "" {
-		b.WriteString("\n")
-		b.WriteString(styles.Status.Render(m.status))
-	}
-	return b.String()
-}
-
-func (m Model) aboutView() string {
-	return styles.Body.Render(strings.Join([]string{
-		"A starter TUI built with the Charm stack:",
-		"",
-		"  • Bubble Tea  – the Elm-style event loop",
-		"  • Bubbles     – reusable components (help, keys)",
-		"  • Lip Gloss   – layout and styling",
-		"  • Log         – structured logs written to a file",
-		"",
-		styles.Subtitle.Render("press esc to go back"),
-	}, "\n"))
+	return strings.Join(parts, " ")
 }
 
 func (m Model) footerView() string {

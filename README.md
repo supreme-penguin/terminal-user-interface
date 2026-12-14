@@ -22,23 +22,27 @@ Logs are written to `$XDG_CACHE_HOME/terminal-user-interface/app.log`
 ## Layout
 
 ```
-main.go              entry point: program options, logging setup
+main.go                      entry point: program options, logging, client
+internal/tailscale/          CLI wrapper (no UI imports): runner, client, types, errors
 internal/ui/
-  model.go           Model: state, Update, View
-  keys.go            keybindings (also feed the help footer)
-  styles.go          palette and Lip Gloss styles
+  model.go                   root Model: tabs, global keys, View
+  tab.go                     the tab interface
+  dashboard.go               Dashboard tab: polled status summary
+  keys.go                    keybindings (also feed the help footer)
+  styles.go                  palette and Lip Gloss styles
 ```
 
 ## UX conventions used
 
 - Alt-screen, so the terminal is restored on exit.
-- `?` toggles the full help; the footer always shows the essentials.
-- `esc` backs out of sub-screens; `q` quits from the menu; `ctrl+c` always quits.
+- `tab` / `shift+tab` switch tabs; `r` refreshes; `?` toggles the full help; `q` or `ctrl+c` quits.
+- Errors show the failure kind and a hint for the next step.
 - Layout is re-centred on every `WindowSizeMsg`, so resizing works.
 - Colors adapt to light and dark terminals.
 
-## Adding a screen
+## Adding a tab
 
-1. Add a constant to `screen` in `model.go`.
-2. Add a `xxxView()` method and a case in `View` and `handleKey`.
+1. Create a type that implements `tab` (see `tab.go`) in its own file under `internal/ui/`.
+2. Add it to the slice in `ui.New`.
 3. Add any new bindings to `keyMap` so they appear in the help.
+4. Put CLI calls in `internal/tailscale` and test them with `FakeRunner`.

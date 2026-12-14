@@ -10,6 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/log"
 
+	"terminal-user-interface/internal/tailscale"
 	"terminal-user-interface/internal/ui"
 )
 
@@ -29,7 +30,7 @@ func run() error {
 	defer closeLog()
 
 	p := tea.NewProgram(
-		ui.New(),
+		ui.New(tailscale.NewClient()),
 		tea.WithAltScreen(),       // full-screen, restores terminal on exit
 		tea.WithMouseCellMotion(), // mouse wheel support
 	)
