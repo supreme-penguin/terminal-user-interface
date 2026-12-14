@@ -29,6 +29,13 @@ type keyMap struct {
 	Disconnect key.Binding // tailscale down (confirmed)
 	Logout     key.Binding // tailscale logout (confirmed)
 
+	// Files tab.
+	Send    key.Binding // send the listed files to the chosen peer
+	Receive key.Binding // move inbox files into the receive folder
+
+	// Accounts tab.
+	Remove key.Binding // remove the selected account from this machine
+
 	// Confirmation modal.
 	Yes key.Binding
 	No  key.Binding
@@ -55,6 +62,10 @@ func newKeyMap() keyMap {
 		Connect:    key.NewBinding(key.WithKeys("u"), key.WithHelp("u", "connect")),
 		Disconnect: key.NewBinding(key.WithKeys("x"), key.WithHelp("x", "disconnect")),
 		Logout:     key.NewBinding(key.WithKeys("L"), key.WithHelp("L", "log out")),
+
+		Send:    key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "send files")),
+		Receive: key.NewBinding(key.WithKeys("g"), key.WithHelp("g", "receive files")),
+		Remove:  key.NewBinding(key.WithKeys("R"), key.WithHelp("R", "remove account")),
 
 		Yes: key.NewBinding(key.WithKeys("y", "enter"), key.WithHelp("y", "confirm")),
 		No:  key.NewBinding(key.WithKeys("n", "esc"), key.WithHelp("n", "cancel")),

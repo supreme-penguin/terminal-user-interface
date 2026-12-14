@@ -43,11 +43,13 @@ func fixtureStatus(t *testing.T) tailscale.Status {
 	return s
 }
 
+// loaded returns a model whose first status poll has completed, including the
+// follow-up commands that status triggers (preferences and account fetches).
 func loaded(t *testing.T, fake *tailscale.FakeRunner) Model {
 	t.Helper()
 	m := newTestModel(t, fake)
-	m, _ = apply(t, m, statusMsg{status: fixtureStatus(t)})
-	return m
+	next, cmd := m.Update(statusMsg{status: fixtureStatus(t)})
+	return drain(t, next.(Model), cmd)
 }
 
 func TestQuitKeysReturnQuit(t *testing.T) {

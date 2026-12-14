@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
 
 	"terminal-user-interface/internal/tailscale"
@@ -21,6 +22,8 @@ func drain(t *testing.T, m Model, cmd tea.Cmd) Model {
 	switch msg := cmd().(type) {
 	case nil:
 		return m
+	case spinner.TickMsg:
+		return m // the spinner re-arms itself while busy; stop here in tests
 	case tea.BatchMsg:
 		for _, c := range msg {
 			m = drain(t, m, c)

@@ -6,6 +6,20 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [v0.5.0] - 2026-12-14
+
+Phase 5: file transfers and accounts.
+
+### Added
+- Files tab: pick an online peer, list the files to send, and `s` to send them (`tailscale file cp`). Paths are checked before the CLI runs. `g` moves inbox files into a folder (`tailscale file get --conflict=rename`). A spinner shows work in progress.
+- Accounts tab: lists logged-in accounts from `tailscale switch --list --json`; `enter` switches (confirmed), `R` removes an account from this machine (confirmed).
+- `tailscale` package: `SendFiles`, `ReceiveFiles`, `Accounts`, `SwitchAccount`, `RemoveAccount`, and `ParseAccounts`.
+
+### Notes
+- No progress bar yet. `file cp` prints progress on stderr, but its format was not captured (no second device to test with), so the copy runs with progress off and reports the result.
+- Account switching is alpha in the CLI. The tab shows the CLI error and a note when it is unavailable.
+- The tab bar now has seven tabs and needs about 80 columns; narrower terminals will clip it.
+
 ## [v0.4.0] - 2026-12-14
 
 Phase 4: preferences and connection control.

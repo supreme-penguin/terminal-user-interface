@@ -41,6 +41,7 @@ Things that are easy to break:
 - Anything that changes the tailnet goes through a confirmation modal. Preferences stage changes and show a before→after diff first; `--accept-risk` is only added after the user agrees to the risk prompt.
 
 `README.md` has the step-by-step for adding a tab. Peers and exit nodes are sorted by host name, so the table cursor starts on the first name alphabetically, not on the first peer the CLI printed.
+Transfers: `file cp` is run with `--update-interval=0`, so the UI shows a spinner and the outcome, not a progress bar. Progress needs the CLI's stderr progress format captured from a real transfer first.
 Tests that send commands must not run the polling tick (`tea.Tick` sleeps); drive `Update` directly, as `prefs_test.go` does.
 
 ## CHECKLIST.md

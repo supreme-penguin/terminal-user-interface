@@ -49,6 +49,8 @@ func New(client *tailscale.Client) Model {
 			newExitNodes(),
 			newDiagnostics(client, keys),
 			newPrefs(client, keys),
+			newFiles(client, keys),
+			newAccounts(client, keys),
 		},
 		keys: keys,
 		help: help.New(),
