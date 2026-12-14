@@ -9,10 +9,17 @@ import (
 
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/table"
+	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
 	"terminal-user-interface/internal/tailscale"
 )
+
+// remoteDoneMsg reports that an interactive ssh or nc session has ended.
+type remoteDoneMsg struct {
+	op  string
+	err error
+}
 
 // pingMsg carries the result of pinging one peer.
 type pingMsg struct {
@@ -30,6 +37,10 @@ type peersTab struct {
 	peers   []tailscale.Peer // same order as the table rows; self excluded
 	pings   map[string]string
 	pinging string // peer ID currently being pinged, or ""
+
+	port      textinput.Model // port prompt for `c`
+	prompting bool
+	remote    string // outcome of the last ssh or nc session
 }
 
 func newPeers(client *tailscale.Client, keys keyMap) peersTab {
@@ -40,19 +51,27 @@ func newPeers(client *tailscale.Client, keys keyMap) peersTab {
 		{Title: "State", Width: 8},
 		{Title: "Path", Width: 12},
 	}
+	port := textinput.New()
+	port.Placeholder = "port"
+	port.CharLimit = 5
+	port.Width = 8
+	port.Prompt = ""
 	return peersTab{
 		client: client,
 		keys:   keys,
 		table:  newTable(cols, 10),
 		pings:  map[string]string{},
+		port:   port,
 	}
 }
 
 func (p peersTab) title() string { return "Peers" }
 
 func (p peersTab) help() []key.Binding {
-	return []key.Binding{p.keys.Ping}
+	return []key.Binding{p.keys.Ping, p.keys.SSH, p.keys.NC}
 }
+
+func (p peersTab) capturing() bool { return p.prompting }
 
 func (p peersTab) update(msg tea.Msg) (tab, tea.Cmd) {
 	switch msg := msg.(type) {
@@ -71,9 +90,26 @@ func (p peersTab) update(msg tea.Msg) (tab, tea.Cmd) {
 		}
 		return p, nil
 
+	case remoteDoneMsg:
+		switch {
+		case msg.err != nil:
+			p.remote = msg.op + " ended with an error: " + msg.err.Error()
+		default:
+			p.remote = msg.op + " session ended."
+		}
+		return p, nil
+
 	case tea.KeyMsg:
-		if key.Matches(msg, p.keys.Ping) {
+		if p.prompting {
+			return p.onPortKey(msg)
+		}
+		switch {
+		case key.Matches(msg, p.keys.Ping):
 			return p.startPing()
+		case key.Matches(msg, p.keys.SSH):
+			return p.startSSH()
+		case key.Matches(msg, p.keys.NC):
+			return p.openPortPrompt()
 		}
 	}
 
@@ -116,6 +152,68 @@ func (p peersTab) selected() (tailscale.Peer, bool) {
 	return p.peers[i], true
 }
 
+// peerTarget is the name to connect to: the MagicDNS name, else an address.
+func peerTarget(peer tailscale.Peer) string {
+	if name := strings.TrimSuffix(peer.DNSName, "."); name != "" {
+		return name
+	}
+	return firstIP(peer.TailscaleIPs)
+}
+
+// startSSH hands the terminal to `tailscale ssh` until the session ends.
+func (p peersTab) startSSH() (tab, tea.Cmd) {
+	peer, ok := p.selected()
+	if !ok {
+		return p, nil
+	}
+	cmd, err := tailscale.SSHCommand(peerTarget(peer))
+	if err != nil {
+		p.remote = err.Error()
+		return p, nil
+	}
+	return p, tea.ExecProcess(cmd, func(err error) tea.Msg {
+		return remoteDoneMsg{op: "ssh", err: err}
+	})
+}
+
+func (p peersTab) openPortPrompt() (tab, tea.Cmd) {
+	if _, ok := p.selected(); !ok {
+		return p, nil
+	}
+	p.prompting = true
+	p.port.SetValue("")
+	p.port.Focus()
+	return p, nil
+}
+
+// onPortKey handles the port prompt: enter connects, esc cancels.
+func (p peersTab) onPortKey(msg tea.KeyMsg) (tab, tea.Cmd) {
+	switch msg.Type {
+	case tea.KeyEsc:
+		p.prompting = false
+		p.port.Blur()
+		return p, nil
+	case tea.KeyEnter:
+		peer, ok := p.selected()
+		p.prompting = false
+		p.port.Blur()
+		if !ok {
+			return p, nil
+		}
+		cmd, err := tailscale.NCCommand(peerTarget(peer), p.port.Value())
+		if err != nil {
+			p.remote = err.Error()
+			return p, nil
+		}
+		return p, tea.ExecProcess(cmd, func(err error) tea.Msg {
+			return remoteDoneMsg{op: "nc", err: err}
+		})
+	}
+	var cmd tea.Cmd
+	p.port, cmd = p.port.Update(msg)
+	return p, cmd
+}
+
 func (p peersTab) startPing() (tab, tea.Cmd) {
 	peer, ok := p.selected()
 	if !ok || p.pinging != "" {
@@ -154,6 +252,12 @@ func (p peersTab) view(width int, snap snapshot) string {
 		return b.String()
 	}
 	b.WriteString(detailText(peer))
+	if p.prompting {
+		b.WriteString(styles.Label.Render(fmt.Sprintf("%-14s", "Port")))
+		b.WriteString(p.port.View())
+		b.WriteString(styles.Subtitle.Render("  enter to connect, esc to cancel"))
+		b.WriteString("\n")
+	}
 	if res, ok := p.pings[peer.ID]; ok {
 		b.WriteString(styles.Label.Render(fmt.Sprintf("%-14s", "Last ping")))
 		b.WriteString(styles.Value.Render(res))
@@ -161,6 +265,10 @@ func (p peersTab) view(width int, snap snapshot) string {
 	}
 	if p.pinging == peer.ID {
 		b.WriteString(styles.Subtitle.Render("pinging…"))
+		b.WriteString("\n")
+	}
+	if p.remote != "" {
+		b.WriteString(styles.Subtitle.Render(p.remote))
 	}
 	return strings.TrimRight(b.String(), "\n")
 }
@@ -241,6 +349,3 @@ func dateOrDash(t time.Time) string {
 	}
 	return t.Format("2006-01-02")
 }
-
-// capturing is false: this tab takes no typed text.
-func (p peersTab) capturing() bool { return false }

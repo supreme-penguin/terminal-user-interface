@@ -29,6 +29,10 @@ type keyMap struct {
 	Disconnect key.Binding // tailscale down (confirmed)
 	Logout     key.Binding // tailscale logout (confirmed)
 
+	// Peers tab: remote sessions.
+	SSH key.Binding // open an SSH session to the selected peer
+	NC  key.Binding // connect stdin/stdout to a port on the selected peer
+
 	// Files tab.
 	Send    key.Binding // send the listed files to the chosen peer
 	Receive key.Binding // move inbox files into the receive folder
@@ -62,6 +66,9 @@ func newKeyMap() keyMap {
 		Connect:    key.NewBinding(key.WithKeys("u"), key.WithHelp("u", "connect")),
 		Disconnect: key.NewBinding(key.WithKeys("x"), key.WithHelp("x", "disconnect")),
 		Logout:     key.NewBinding(key.WithKeys("L"), key.WithHelp("L", "log out")),
+
+		SSH: key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "ssh")),
+		NC:  key.NewBinding(key.WithKeys("c"), key.WithHelp("c", "connect to port")),
 
 		Send:    key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "send files")),
 		Receive: key.NewBinding(key.WithKeys("g"), key.WithHelp("g", "receive files")),

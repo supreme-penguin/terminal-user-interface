@@ -44,6 +44,7 @@ internal/ui/
 - Alt-screen, so the terminal is restored on exit.
 - `tab` / `shift+tab` switch tabs; `r` refreshes; `?` toggles the full help; `q` or `ctrl+c` quits.
 - Peers: `p` pings the selected peer. Diagnostics: `n` runs netcheck, `d` reads DNS status.
+- Peers: `s` opens an SSH session; `c` connects to a port with `tailscale nc` (both hand the terminal to the CLI until they end).
 - Files: `enter` picks a peer or edits a path, `s` sends, `g` receives into the folder.
 - Accounts: `enter` switches to the selected account, `R` removes it from this machine (both confirmed).
 - Preferences: `enter` changes a value, `a` reviews and applies staged changes, `esc` discards them. `u` connects; `x` disconnects and `L` logs out, both after confirmation.

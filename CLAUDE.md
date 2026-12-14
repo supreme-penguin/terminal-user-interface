@@ -42,6 +42,7 @@ Things that are easy to break:
 
 `README.md` has the step-by-step for adding a tab. Peers and exit nodes are sorted by host name, so the table cursor starts on the first name alphabetically, not on the first peer the CLI printed.
 Transfers: `file cp` is run with `--update-interval=0`, so the UI shows a spinner and the outcome, not a progress bar. Progress needs the CLI's stderr progress format captured from a real transfer first.
+Interactive commands (`ssh`, `nc`) run through `tea.ExecProcess`, which releases the terminal; their inputs are checked by `ValidTarget`/`ValidPort` first, because a value starting with `-` would be read as a flag.
 Tests that send commands must not run the polling tick (`tea.Tick` sleeps); drive `Update` directly, as `prefs_test.go` does.
 
 ## CHECKLIST.md

@@ -6,6 +6,20 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [v0.6.0] - 2026-12-14
+
+Phase 6: remote sessions (ssh and nc).
+
+### Added
+- Peers tab: `s` opens an interactive `tailscale ssh` session to the selected peer. The terminal is handed to the session and the TUI resumes when it ends.
+- Peers tab: `c` asks for a port, then runs `tailscale nc <peer> <port>` interactively (same handoff).
+- Input checks: a host with a leading dash or whitespace is refused, and a port must be a number from 1 to 65535. Both are refused before any process starts.
+- `tailscale` package: `SSHCommand` and `NCCommand` build the commands; `ValidTarget` and `ValidPort` check input.
+
+### Notes
+- Sessions use the local default user. Choosing another user is not supported yet.
+- The UI tests can't exercise a real session. They check that the handoff command is created, that bad input is refused, and that the session end is reported.
+
 ## [v0.5.0] - 2026-12-14
 
 Phase 5: file transfers and accounts.
