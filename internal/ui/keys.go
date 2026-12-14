@@ -16,6 +16,22 @@ type keyMap struct {
 	Ping     key.Binding // peers: ping the selected peer
 	Netcheck key.Binding // diagnostics: run netcheck
 	DNS      key.Binding // diagnostics: show DNS status
+
+	// List navigation, shared by list-style tabs.
+	Up   key.Binding
+	Down key.Binding
+
+	// Preferences tab.
+	Edit       key.Binding // toggle, cycle, or edit the selected preference
+	Apply      key.Binding // review and apply staged changes
+	Discard    key.Binding // drop staged changes
+	Connect    key.Binding // tailscale up
+	Disconnect key.Binding // tailscale down (confirmed)
+	Logout     key.Binding // tailscale logout (confirmed)
+
+	// Confirmation modal.
+	Yes key.Binding
+	No  key.Binding
 }
 
 func newKeyMap() keyMap {
@@ -29,6 +45,19 @@ func newKeyMap() keyMap {
 		Ping:     key.NewBinding(key.WithKeys("p"), key.WithHelp("p", "ping peer")),
 		Netcheck: key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "netcheck")),
 		DNS:      key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "dns status")),
+
+		Up:   key.NewBinding(key.WithKeys("up", "k"), key.WithHelp("↑/k", "up")),
+		Down: key.NewBinding(key.WithKeys("down", "j"), key.WithHelp("↓/j", "down")),
+
+		Edit:       key.NewBinding(key.WithKeys("enter", " "), key.WithHelp("enter", "change")),
+		Apply:      key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "apply changes")),
+		Discard:    key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "discard")),
+		Connect:    key.NewBinding(key.WithKeys("u"), key.WithHelp("u", "connect")),
+		Disconnect: key.NewBinding(key.WithKeys("x"), key.WithHelp("x", "disconnect")),
+		Logout:     key.NewBinding(key.WithKeys("L"), key.WithHelp("L", "log out")),
+
+		Yes: key.NewBinding(key.WithKeys("y", "enter"), key.WithHelp("y", "confirm")),
+		No:  key.NewBinding(key.WithKeys("n", "esc"), key.WithHelp("n", "cancel")),
 	}
 }
 

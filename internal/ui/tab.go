@@ -32,6 +32,10 @@ type tab interface {
 	view(width int, snap snapshot) string
 	// help lists the tab-specific bindings shown in the footer.
 	help() []key.Binding
+	// capturing reports whether the tab is taking typed text (for example an
+	// open text field). While it is, global keys such as q and ? are not
+	// handled by the root model, so they can be typed.
+	capturing() bool
 }
 
 // newTable builds a bubbles table with the app's palette.

@@ -32,6 +32,7 @@ type Model struct {
 	snap          snapshot
 	tabs          []tab
 	active        int
+	modal         *modal // non-nil while a confirmation is open
 	keys          keyMap
 	help          help.Model
 	showFullHelp  bool
@@ -47,6 +48,7 @@ func New(client *tailscale.Client) Model {
 			newPeers(client, keys),
 			newExitNodes(),
 			newDiagnostics(client, keys),
+			newPrefs(client, keys),
 		},
 		keys: keys,
 		help: help.New(),
@@ -71,6 +73,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case pollMsg:
 		return m, tea.Batch(m.fetchStatus(), pollAfter())
+
+	case openModalMsg:
+		m.modal = msg.m
+		return m, nil
 
 	case statusMsg:
 		m.snap.loaded = true
@@ -97,23 +103,45 @@ func (m Model) broadcast(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch {
-	case key.Matches(msg, m.keys.Quit):
-		return m, tea.Quit
-	case key.Matches(msg, m.keys.Help):
-		m.showFullHelp = !m.showFullHelp
+	// A modal takes every key until it is answered; ctrl+c still quits.
+	if m.modal != nil {
+		switch {
+		case msg.String() == "ctrl+c":
+			return m, tea.Quit
+		case key.Matches(msg, m.keys.Yes):
+			onYes := m.modal.onYes
+			m.modal = nil
+			return m, onYes()
+		case key.Matches(msg, m.keys.No):
+			m.modal = nil
+		}
 		return m, nil
-	case key.Matches(msg, m.keys.NextTab):
-		m.active = (m.active + 1) % len(m.tabs)
-		return m, nil
-	case key.Matches(msg, m.keys.PrevTab):
-		m.active = (m.active - 1 + len(m.tabs)) % len(m.tabs)
-		return m, nil
-	case key.Matches(msg, m.keys.Refresh):
-		return m, m.fetchStatus()
 	}
 
-	// Not a global key: the active tab handles it.
+	// ctrl+c always quits. Other global keys are skipped while the active tab
+	// is taking text, so typing "q" or "?" in a field does not quit or open help.
+	if msg.String() == "ctrl+c" {
+		return m, tea.Quit
+	}
+	if !m.tabs[m.active].capturing() {
+		switch {
+		case key.Matches(msg, m.keys.Quit):
+			return m, tea.Quit
+		case key.Matches(msg, m.keys.Help):
+			m.showFullHelp = !m.showFullHelp
+			return m, nil
+		case key.Matches(msg, m.keys.NextTab):
+			m.active = (m.active + 1) % len(m.tabs)
+			return m, nil
+		case key.Matches(msg, m.keys.PrevTab):
+			m.active = (m.active - 1 + len(m.tabs)) % len(m.tabs)
+			return m, nil
+		case key.Matches(msg, m.keys.Refresh):
+			return m, m.fetchStatus()
+		}
+	}
+
+	// Everything else goes to the active tab.
 	tabs := make([]tab, len(m.tabs))
 	copy(tabs, m.tabs)
 	t, cmd := tabs[m.active].update(msg)
@@ -147,12 +175,17 @@ func (m Model) View() string {
 		bodyWidth = 20
 	}
 
+	body := m.tabs[m.active].view(bodyWidth, m.snap)
+	if m.modal != nil {
+		body = m.modal.view()
+	}
+
 	content := lipgloss.JoinVertical(lipgloss.Left,
 		styles.Title.Render("Tailscale"),
 		"",
 		m.tabBarView(),
 		"",
-		styles.Box.Render(m.tabs[m.active].view(bodyWidth, m.snap)),
+		styles.Box.Render(body),
 		"",
 		m.footerView(),
 	)

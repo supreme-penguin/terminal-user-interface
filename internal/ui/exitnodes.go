@@ -83,3 +83,6 @@ func (e exitNodesTab) view(_ int, snap snapshot) string {
 		styles.Subtitle.Render("Offered by machines on your tailnet. Choosing one comes with Preferences."),
 	}, "\n")
 }
+
+// capturing is false: this tab takes no typed text.
+func (e exitNodesTab) capturing() bool { return false }

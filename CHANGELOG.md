@@ -6,6 +6,23 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [v0.4.0] - 2026-12-14
+
+Phase 4: preferences and connection control.
+
+### Added
+- Preferences tab: toggles (accept DNS, accept routes, shields up, SSH server, auto update), exit node (cycles through the machines offering to be one), netfilter mode, and hostname (text edit).
+- Changes are staged. `a` shows a before→after diff in a confirmation before anything runs.
+- Risk handling: if the CLI refuses a change without `--accept-risk`, the app asks before retrying with `--accept-risk=lose-ssh`.
+- Connection controls: `u` connects (`tailscale up`); `x` disconnects and `L` logs out, both behind a confirmation.
+- Confirmation modal, which takes every key until answered.
+- Tab-level text capture: while a text field is focused, global keys such as `q` are typed, not handled.
+- `tailscale` package: `Set` (with `--accept-risk`), `Up`, `Down`, `Logout`, and tests for argument building and risk classification.
+
+### Notes
+- Exit node is a cycle, not a dropdown list; a list picker is a later refinement.
+- Tests cover the full flow on a fake runner, including the case where a declined confirmation runs nothing.
+
 ## [v0.3.0] - 2026-12-14
 
 Phase 3: read-only diagnostics.

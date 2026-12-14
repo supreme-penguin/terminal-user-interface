@@ -91,3 +91,6 @@ func errorText(err error) string {
 	}
 	return styles.Bad.Render("Error: " + err.Error())
 }
+
+// capturing is false: this tab takes no typed text.
+func (d dashboard) capturing() bool { return false }

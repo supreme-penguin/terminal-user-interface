@@ -241,3 +241,6 @@ func dateOrDash(t time.Time) string {
 	}
 	return t.Format("2006-01-02")
 }
+
+// capturing is false: this tab takes no typed text.
+func (p peersTab) capturing() bool { return false }

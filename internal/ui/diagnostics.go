@@ -169,3 +169,6 @@ func truncateLines(s string, n int) string {
 	}
 	return strings.Join(lines[:n], "\n") + fmt.Sprintf("\n… %d more lines", len(lines)-n)
 }
+
+// capturing is false: this tab takes no typed text.
+func (d diagnosticsTab) capturing() bool { return false }

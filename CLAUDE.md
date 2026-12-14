@@ -37,9 +37,11 @@ Things that are easy to break:
 
 - A command that returns a message no tab handles fails silently. Tab-owned messages (`pingMsg`, `netcheckMsg`, `dnsMsg`) must be matched in the owning tab's `update`.
 - Tab-specific keys go in `keyMap` in `keys.go` and are listed by the tab's `help()`, so the footer shows only the keys that work on the current tab.
-- Keys are global until there are text inputs; once a screen has a text field, `q` must stop quitting while that field has focus.
+- A tab that takes typed text returns `true` from `capturing()`. While it does, the root model skips global keys (`q`, `?`, `tab`, `r`) and sends them to the tab; only `ctrl+c` still quits. A modal (`modal.go`) takes every key until answered, with `ctrl+c` still quitting.
+- Anything that changes the tailnet goes through a confirmation modal. Preferences stage changes and show a before→after diff first; `--accept-risk` is only added after the user agrees to the risk prompt.
 
 `README.md` has the step-by-step for adding a tab. Peers and exit nodes are sorted by host name, so the table cursor starts on the first name alphabetically, not on the first peer the CLI printed.
+Tests that send commands must not run the polling tick (`tea.Tick` sleeps); drive `Update` directly, as `prefs_test.go` does.
 
 ## CHECKLIST.md
 
