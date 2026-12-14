@@ -75,7 +75,7 @@ These decisions were made while building the Tailscale client. Where they differ
 2. **Tabs wrap**: next from the last tab goes to the first, and previous from the first goes to the last.
 3. **Only the active tab gets keys**, apart from the global keys (`q`, `?`, `r`). Non-key messages go to every tab, so each tab can update its own state in the background.
 4. **Global keys are skipped while the active tab is capturing text** (`capturing()` is true). `q`, `?` and `r` are typed into the field instead. `ctrl+c` always quits.
-5. **A modal takes every key until it is answered.** `y` or `enter` confirms, `n` or `esc` cancels, and `ctrl+c` still quits.
+5. **A modal takes every key until it is answered.** Which keys confirm depends on the dialog (see `modal-dialog.md`); `ctrl+c` still quits.
 6. **No hidden focus.** There's no focus manager yet. Focus is the active tab plus a `›` marker on the row or field in that tab. Keys go only to the active tab, so an inactive tab can't receive input.
 7. **No mouse navigation** yet. The tab bar is keyboard only.
 8. **Bracket alternates**: `[` goes to the previous tab and `]` to the next, as a fallback for terminals that do not send `shift+tab`. They work only when no text field has focus, so brackets can still be typed in a field. `tab` and `shift+tab` work everywhere.

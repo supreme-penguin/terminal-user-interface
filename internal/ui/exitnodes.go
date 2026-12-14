@@ -12,7 +12,7 @@ import (
 )
 
 // exitNodesTab lists the peers that offer to be exit nodes and marks the one
-// in use. Choosing one arrives with the Preferences tab.
+// in use. Choosing one is done in the Preferences tab.
 type exitNodesTab struct {
 	table table.Model
 }
@@ -21,7 +21,7 @@ func newExitNodes() exitNodesTab {
 	cols := []table.Column{
 		{Title: "Exit node", Width: 22},
 		{Title: "Address", Width: 16},
-		{Title: "State", Width: 8},
+		{Title: "State", Width: 9},
 		{Title: "In use", Width: 8},
 	}
 	return exitNodesTab{table: newTable(cols, 10)}
@@ -54,15 +54,11 @@ func (e *exitNodesTab) setNodes(s tailscale.Status) {
 
 	rows := make([]table.Row, 0, len(nodes))
 	for _, n := range nodes {
-		state := styles.Good.Render("online")
-		if !n.Online {
-			state = styles.Subtitle.Render("offline")
-		}
 		inUse := ""
 		if n.ExitNode {
-			inUse = styles.Good.Render("yes")
+			inUse = "yes"
 		}
-		rows = append(rows, table.Row{n.HostName, firstIP(n.TailscaleIPs), state, inUse})
+		rows = append(rows, table.Row{n.HostName, firstIP(n.TailscaleIPs), onlineText(n), inUse})
 	}
 	e.table.SetRows(rows)
 }
@@ -80,7 +76,7 @@ func (e exitNodesTab) view(_ int, snap snapshot) string {
 	return strings.Join([]string{
 		e.table.View(),
 		"",
-		styles.Subtitle.Render("Offered by machines on your tailnet. Choosing one comes with Preferences."),
+		styles.Subtitle.Render("Offered by machines on your tailnet. To use one, set Exit node in Preferences."),
 	}, "\n")
 }
 

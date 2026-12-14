@@ -38,7 +38,10 @@ Things that are easy to break:
 - A command that returns a message no tab handles fails silently. Tab-owned messages (`pingMsg`, `netcheckMsg`, `dnsMsg`) must be matched in the owning tab's `update`.
 - Tab-specific keys go in `keyMap` in `keys.go` and are listed by the tab's `help()`, so the footer shows only the keys that work on the current tab.
 - A tab that takes typed text returns `true` from `capturing()`. While it does, the root model skips global keys (`q`, `?`, `tab`, `r`) and sends them to the tab; only `ctrl+c` still quits. A modal (`modal.go`) takes every key until answered, with `ctrl+c` still quitting.
-- Anything that changes the tailnet goes through a confirmation modal. Preferences stage changes and show a before→after diff first; `--accept-risk` is only added after the user agrees to the risk prompt.
+- Anything that changes the tailnet goes through a confirmation modal. Preferences stage changes and show a before→after diff first; `--accept-risk` is only added after the user agrees to the risk prompt. Pick the modal strength by cost: plain, `danger: true` (only `y` confirms, `enter` cancels), or `confirmWord` (the user types a word) for public or wipe-everything actions.
+- Table cells must be plain text. `bubbles/table` cuts cells without understanding ANSI codes, so a styled cell loses its text on color terminals (tests run without color and will not show it).
+- Iterate peers with `Status.Machines()`, not `Status.Peer`, which includes funnel ingress nodes.
+- A tab that fetches its own data must handle `refreshMsg` (sent on `r`, and when the daemon recovers).
 
 `README.md` has the step-by-step for adding a tab. Peers and exit nodes are sorted by host name, so the table cursor starts on the first name alphabetically, not on the first peer the CLI printed.
 Transfers: `file cp` is run with `--update-interval=0`, so the UI shows a spinner and the outcome, not a progress bar. Progress needs the CLI's stderr progress format captured from a real transfer first.

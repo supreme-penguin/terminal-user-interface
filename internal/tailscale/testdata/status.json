@@ -42,6 +42,16 @@
       "LastSeen": "2026-12-14T10:00:00Z",
       "LastHandshake": "2026-12-14T09:59:00Z"
     },
+    "nINGRESS": {
+      "ID": "nINGRESS",
+      "HostName": "funnel-ingress-node",
+      "DNSName": "",
+      "OS": "",
+      "TailscaleIPs": ["fd7a:115c:a1e0::99"],
+      "Online": true,
+      "ShareeNode": true,
+      "Relay": "fra"
+    },
     "nPEER2": {
       "ID": "nPEER2",
       "HostName": "phone",

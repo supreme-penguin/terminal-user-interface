@@ -50,7 +50,7 @@ func TestSendFilesToOnlinePeer(t *testing.T) {
 	if got := fake.Calls[len(fake.Calls)-1]; !reflect.DeepEqual(got, []string{"file", "cp", "--update-interval=0", file, "server:"}) {
 		t.Fatalf("send argv = %v", got)
 	}
-	if !strings.Contains(m.View(), "Sent 1 file(s) to server") {
+	if !strings.Contains(m.View(), "Sent 1 file to server") {
 		t.Errorf("success not shown:\n%s", m.View())
 	}
 }

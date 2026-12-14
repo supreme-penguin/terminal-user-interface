@@ -6,6 +6,30 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [v0.10.0] - 2026-12-14
+
+Safer actions and clearer feedback.
+
+### Added
+- Quitting with unapplied preference changes asks first. The Preferences tab title counts them, so they are visible from every tab.
+- Publishing a port with funnel needs the port number typed; resetting serve needs the word `reset`. The reset dialog lists every address that will stop working.
+- Preferences explains the selected row in one line.
+- Netcheck shows relay names ("New York City") instead of region numbers. Netcheck, DNS status, and ping results show when they were read.
+- `r` also re-reads preferences, accounts, serve settings, and shares. The same happens when the daemon comes back after failing.
+
+### Changed
+- `enter` cancels destructive dialogs (disconnect, log out, remove account, unshare, the SSH risk prompt, quit with changes). Only `y` confirms them.
+- Connect asks for confirmation, like every other action that changes the tailnet.
+- In the Commands filter, the first `esc` stops typing and the second clears the text.
+- The account-switch dialog says that switching is an alpha feature.
+
+### Fixed
+- The Peers and Exit nodes tables lost the State text and the start of the Path text on color terminals.
+- Funnel ingress nodes no longer appear as peers, in the peer count, or as file targets. `tailscale status` hides them too.
+- The Commands list columns line up.
+- A tab whose first load failed shows the error and recovers, instead of staying on "Loading…" or on the old error.
+- Old results are cleared when they no longer apply: file results on editing an input, session results on selecting another peer.
+
 ## [v0.9.2] - 2026-12-14
 
 ### Added

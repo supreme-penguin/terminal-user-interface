@@ -28,6 +28,13 @@ type pingMsg struct {
 	err    error
 }
 
+// pingRecord is the last ping outcome for a peer. The time is shown so an old
+// result is not mistaken for the current state.
+type pingRecord struct {
+	text string
+	at   time.Time
+}
+
 // peersTab lists the other machines on the tailnet with a detail pane for
 // the selected one.
 type peersTab struct {
@@ -35,7 +42,7 @@ type peersTab struct {
 	keys    keyMap
 	table   table.Model
 	peers   []tailscale.Peer // same order as the table rows; self excluded
-	pings   map[string]string
+	pings   map[string]pingRecord
 	pinging string // peer ID currently being pinged, or ""
 
 	port      textinput.Model // port prompt for `c`
@@ -48,7 +55,7 @@ func newPeers(client *tailscale.Client, keys keyMap) peersTab {
 		{Title: "Name", Width: 22},
 		{Title: "Address", Width: 16},
 		{Title: "OS", Width: 9},
-		{Title: "State", Width: 8},
+		{Title: "State", Width: 9},
 		{Title: "Path", Width: 12},
 	}
 	port := newInput()
@@ -59,7 +66,7 @@ func newPeers(client *tailscale.Client, keys keyMap) peersTab {
 		client: client,
 		keys:   keys,
 		table:  newTable(cols, 10),
-		pings:  map[string]string{},
+		pings:  map[string]pingRecord{},
 		port:   port,
 	}
 }
@@ -83,9 +90,9 @@ func (p peersTab) update(msg tea.Msg) (tab, tea.Cmd) {
 	case pingMsg:
 		p.pinging = ""
 		if msg.err != nil {
-			p.pings[msg.peerID] = "ping failed: " + msg.err.Error()
+			p.pings[msg.peerID] = pingRecord{"failed: " + describe(msg.err), time.Now()}
 		} else {
-			p.pings[msg.peerID] = msg.result.Summary()
+			p.pings[msg.peerID] = pingRecord{msg.result.Summary(), time.Now()}
 		}
 		return p, nil
 
@@ -112,15 +119,19 @@ func (p peersTab) update(msg tea.Msg) (tab, tea.Cmd) {
 		}
 	}
 
+	before := p.table.Cursor()
 	var cmd tea.Cmd
 	p.table, cmd = p.table.Update(msg)
+	if p.table.Cursor() != before {
+		p.remote = "" // it was about the previously selected peer
+	}
 	return p, cmd
 }
 
 // setPeers rebuilds the table from a fresh status, sorted by host name.
 func (p *peersTab) setPeers(s tailscale.Status) {
 	peers := make([]tailscale.Peer, 0, len(s.Peer))
-	for _, peer := range s.Peer {
+	for _, peer := range s.Machines() {
 		peers = append(peers, peer)
 	}
 	sort.Slice(peers, func(i, j int) bool { return peers[i].HostName < peers[j].HostName })
@@ -128,15 +139,11 @@ func (p *peersTab) setPeers(s tailscale.Status) {
 
 	rows := make([]table.Row, 0, len(peers))
 	for _, peer := range peers {
-		state := styles.Good.Render("online")
-		if !peer.Online {
-			state = styles.Subtitle.Render("offline")
-		}
 		rows = append(rows, table.Row{
 			peer.HostName,
 			firstIP(peer.TailscaleIPs),
 			peer.OS,
-			state,
+			onlineText(peer),
 			pathText(peer),
 		})
 	}
@@ -259,7 +266,8 @@ func (p peersTab) view(width int, snap snapshot) string {
 	}
 	if res, ok := p.pings[peer.ID]; ok {
 		b.WriteString(styles.Label.Render(fmt.Sprintf("%-14s", "Last ping")))
-		b.WriteString(styles.Value.Render(res))
+		b.WriteString(styles.Value.Render(res.text))
+		b.WriteString(styles.Subtitle.Render("  (" + ago(res.at) + ")"))
 		b.WriteString("\n")
 	}
 	if p.pinging == peer.ID {
@@ -289,6 +297,14 @@ func detailText(peer tailscale.Peer) string {
 		b.WriteString("\n")
 	}
 	return b.String()
+}
+
+// onlineText is the State cell. The symbol carries the state without color.
+func onlineText(peer tailscale.Peer) string {
+	if peer.Online {
+		return "● online"
+	}
+	return "○ offline"
 }
 
 // pathText says how traffic reaches the peer: a direct address, or a relay region.

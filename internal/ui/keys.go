@@ -56,7 +56,9 @@ type keyMap struct {
 	Reload  key.Binding // re-read the share list
 
 	// Commands tab.
-	Filter key.Binding // start typing a filter for the command list
+	Run    key.Binding // run the selected command
+	Filter key.Binding // start typing a filter for the list
+	Clear  key.Binding // clear the filter
 
 	// Confirmation modal.
 	Yes key.Binding
@@ -100,8 +102,10 @@ func newKeyMap() keyMap {
 		Reset:   key.NewBinding(key.WithKeys("X"), key.WithHelp("X", "reset serve")),
 		Share:   key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "share folder")),
 		Unshare: key.NewBinding(key.WithKeys("U"), key.WithHelp("U", "unshare")),
-		Reload:  key.NewBinding(key.WithKeys("l"), key.WithHelp("l", "reload")),
+		Reload:  key.NewBinding(key.WithKeys("l"), key.WithHelp("l", "reload list")),
 
+		Run:    key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "run")),
+		Clear:  key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "clear filter")),
 		Filter: key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "filter")),
 
 		Yes: key.NewBinding(key.WithKeys("y", "enter"), key.WithHelp("y", "confirm")),

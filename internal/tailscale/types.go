@@ -20,6 +20,18 @@ type Status struct {
 	Peer           map[string]Peer
 }
 
+// Machines returns the peers a person would recognise as machines, leaving
+// out the sharee nodes that `tailscale status` also hides.
+func (s Status) Machines() []Peer {
+	out := make([]Peer, 0, len(s.Peer))
+	for _, p := range s.Peer {
+		if !p.ShareeNode {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 // Peer is one machine on the tailnet (Self is the local machine).
 type Peer struct {
 	ID             string
@@ -31,6 +43,7 @@ type Peer struct {
 	Active         bool
 	ExitNode       bool
 	ExitNodeOption bool
+	ShareeNode     bool // infrastructure such as funnel ingress; `tailscale status` hides it
 	Relay          string
 	CurAddr        string
 	RxBytes        int64

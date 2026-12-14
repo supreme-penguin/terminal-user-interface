@@ -59,7 +59,7 @@ func newCommands(client *tailscale.Client, keys keyMap) commandsTab {
 func (c commandsTab) title() string { return "Commands" }
 
 func (c commandsTab) help() []key.Binding {
-	return []key.Binding{c.keys.Up, c.keys.Down, c.keys.Edit, c.keys.Filter}
+	return []key.Binding{c.keys.Up, c.keys.Down, c.keys.Run, c.keys.Filter, c.keys.Clear}
 }
 
 func (c commandsTab) capturing() bool { return c.filtering || c.argFor != nil }
@@ -120,7 +120,10 @@ func (c commandsTab) onKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 	case key.Matches(msg, c.keys.Filter):
 		c.filtering = true
 		c.filter.Focus()
-	case key.Matches(msg, c.keys.Edit):
+	case key.Matches(msg, c.keys.Clear):
+		c.filter.SetValue("")
+		c.cursor = 0
+	case key.Matches(msg, c.keys.Run):
 		if c.busy || c.cursor >= len(list) {
 			return c, nil
 		}
@@ -161,17 +164,13 @@ func (c commandsTab) onArgKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 	return c, cmd
 }
 
+// onFilterKey edits the filter. enter and esc both stop typing and keep the
+// text; a second esc clears it.
 func (c commandsTab) onFilterKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 	switch msg.Type {
-	case tea.KeyEnter:
+	case tea.KeyEnter, tea.KeyEsc:
 		c.filtering = false
 		c.filter.Blur()
-		return c, nil
-	case tea.KeyEsc:
-		c.filtering = false
-		c.filter.Blur()
-		c.filter.SetValue("")
-		c.cursor = 0
 		return c, nil
 	}
 	var cmd tea.Cmd
@@ -210,12 +209,12 @@ func (c commandsTab) view(_ int, _ snapshot) string {
 	}
 	for i, cmd := range list {
 		marker := "  "
-		name := styles.Item.Render(cmd.Name)
+		name := styles.Value.Render(fmt.Sprintf("%-19s", cmd.Name))
 		if i == c.cursor {
 			marker = styles.Selected.Render("› ")
-			name = styles.Selected.Render(cmd.Name)
+			name = styles.Selected.Render(fmt.Sprintf("%-19s", cmd.Name))
 		}
-		b.WriteString(marker + fmt.Sprintf("%-16s", name) + styles.Subtitle.Render(cmd.Desc) + "\n")
+		b.WriteString(marker + name + styles.Subtitle.Render(cmd.Desc) + "\n")
 	}
 
 	b.WriteString("\n")

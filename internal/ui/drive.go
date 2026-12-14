@@ -67,6 +67,13 @@ func (d driveTab) update(msg tea.Msg) (tab, tea.Cmd) {
 		}
 		return d, nil
 
+	case refreshMsg:
+		if d.fetching {
+			return d, nil
+		}
+		d.fetching = true
+		return d, d.fetch()
+
 	case driveMsg:
 		d.fetching = false
 		d.loaded = true
@@ -185,8 +192,9 @@ func (d driveTab) confirmUnshare() (tab, tea.Cmd) {
 	}
 	client := d.client
 	return d, openModal(&modal{
-		title: fmt.Sprintf("Stop sharing %q?", strings.ToLower(name)),
-		lines: []string{"Members will no longer see this share."},
+		title:  fmt.Sprintf("Stop sharing %q?", strings.ToLower(name)),
+		lines:  []string{"Members will no longer see this share."},
+		danger: true,
 		onYes: func() tea.Cmd {
 			return func() tea.Msg {
 				return driveOpMsg{op: "unshare", err: client.DriveUnshare(context.Background(), name),

@@ -53,7 +53,8 @@ internal/ui/
 - Serve: `s` shares a port on the tailnet, `f` publishes it on the internet, `c` fetches a certificate, `X` resets. Drive: `s` shares a folder, `U` stops sharing, `l` reloads.
 - Files: `enter` picks a peer or edits a path, `s` sends, `g` receives into the folder.
 - Accounts: `enter` switches to the selected account, `R` removes it from this machine (both confirmed).
-- Preferences: `enter` changes a value, `a` reviews and applies staged changes, `esc` discards them. `u` connects; `x` disconnects and `L` logs out, both after confirmation.
+- Preferences: `enter` changes a value, `a` reviews and applies staged changes, `esc` discards them. `u` connects, `x` disconnects, `L` logs out, all after confirmation.
+- Destructive dialogs confirm only with `y`; funnel and serve reset ask for a typed word.
 - Errors show the failure kind and a hint for the next step.
 - Layout is re-centred on every `WindowSizeMsg`, so resizing works.
 - Colors adapt to light and dark terminals.

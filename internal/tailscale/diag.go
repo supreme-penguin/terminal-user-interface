@@ -55,6 +55,30 @@ func (c *Client) Netcheck(ctx context.Context) (Netcheck, error) {
 	return ParseNetcheck(out)
 }
 
+// ParseDERPRegions maps region IDs to names from `tailscale debug derp-map`.
+func ParseDERPRegions(data []byte) (map[string]string, error) {
+	var m struct {
+		Regions map[string]struct{ RegionName string }
+	}
+	if err := json.Unmarshal(StripNonJSON(data), &m); err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(m.Regions))
+	for id, r := range m.Regions {
+		out[id] = r.RegionName
+	}
+	return out, nil
+}
+
+// DERPRegions returns the relay region names, keyed by region ID.
+func (c *Client) DERPRegions(ctx context.Context) (map[string]string, error) {
+	out, err := c.Run(ctx, "debug", "derp-map")
+	if err != nil {
+		return nil, err
+	}
+	return ParseDERPRegions(out)
+}
+
 // DNSStatus returns the human-readable output of `tailscale dns status`.
 func (c *Client) DNSStatus(ctx context.Context) (string, error) {
 	out, err := c.Run(ctx, "dns", "status")

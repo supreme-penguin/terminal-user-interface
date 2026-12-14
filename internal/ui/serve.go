@@ -80,6 +80,13 @@ func (s serveTab) update(msg tea.Msg) (tab, tea.Cmd) {
 		}
 		return s, nil
 
+	case refreshMsg:
+		if s.fetching {
+			return s, nil
+		}
+		s.fetching = true
+		return s, s.fetch()
+
 	case serveMsg:
 		s.fetching = false
 		s.loaded = true
@@ -141,8 +148,9 @@ func (s serveTab) onKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 	case key.Matches(msg, s.keys.Reset):
 		client := s.client
 		return s, openModal(&modal{
-			title: "Remove all serve and funnel settings?",
-			lines: []string{"Every port this machine shares will stop being reachable."},
+			title:       "Remove all serve and funnel settings?",
+			lines:       s.resetLines(),
+			confirmWord: "reset",
 			onYes: func() tea.Cmd {
 				return func() tea.Msg {
 					return serveOpMsg{op: "reset", err: client.ServeReset(context.Background(), false), done: "Serve settings removed."}
@@ -185,6 +193,7 @@ func (s serveTab) confirmServe(funnel bool) (tab, tea.Cmd) {
 				"Anyone with the link can reach it without signing in to Tailscale.",
 				"Address: " + url + " (funnel)",
 			},
+			confirmWord: port,
 			onYes: func() tea.Cmd {
 				return func() tea.Msg {
 					return serveOpMsg{op: "funnel", err: client.ServeStart(context.Background(), port, true),
@@ -203,6 +212,19 @@ func (s serveTab) confirmServe(funnel bool) (tab, tea.Cmd) {
 			}
 		},
 	})
+}
+
+// resetLines names every address a reset would take down.
+func (s serveTab) resetLines() []string {
+	entries := s.cfg.Entries()
+	if len(entries) == 0 {
+		return []string{"Every port this machine shares will stop being reachable."}
+	}
+	lines := []string{"These addresses will stop working:"}
+	for _, e := range entries {
+		lines = append(lines, "  https://"+e.Host+e.Path)
+	}
+	return lines
 }
 
 // confirmCert asks before writing a certificate and key into ~/tailscale-certs.

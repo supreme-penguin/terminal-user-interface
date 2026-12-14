@@ -72,3 +72,14 @@ Presents an elevated floating window above the active workspace for high-attenti
 2. **Tiny terminal (`40x12`)**: Modal shrinks within bounds and delegates excess body lines to `scrollable-area` while keeping header and action buttons pinned and visible.
 3. **Stacked modals**: Opening a second confirmation modal pushes a nested scope; closing it returns focus cleanly to the first modal.
 4. **Outside mouse click**: Clicking outside modal bounds dismisses only when `Dismissible == true`; otherwise click is absorbed without interacting with background widgets.
+
+## Implementation Decisions (as built)
+These win where they differ from the draft above. Code: `internal/ui/modal.go`.
+
+1. **Three strengths**, chosen by what a mistake would cost:
+   - *Plain* (connect, apply, switch account, serve, share, certificate): `y` or `enter` confirms, `n` or `esc` cancels. Amber title.
+   - *Danger* (disconnect, log out, remove account, unshare, the SSH risk prompt, quit with unapplied changes): only `y` confirms; `n`, `esc`, and `enter` cancel. Red title.
+   - *Typed* (funnel, serve reset): the user types an exact word, then `enter`. Funnel asks for the port number, reset asks for `reset`. A wrong word keeps the dialog open and says so. `esc` cancels.
+2. The last line always lists the keys that work for that strength. There are no buttons.
+3. The dialog names the exact address, path, or account affected.
+4. A modal takes every key until answered. `ctrl+c` still quits.

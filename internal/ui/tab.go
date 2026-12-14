@@ -38,7 +38,22 @@ type tab interface {
 	capturing() bool
 }
 
-// newTable builds a bubbles table with the app's palette.
+// refreshMsg asks every tab to re-read the data it fetched itself. The root
+// model sends it when the user refreshes and when the daemon comes back after
+// failing, so a tab that loaded during an outage does not stay broken.
+type refreshMsg struct{}
+
+func refreshAll() tea.Msg { return refreshMsg{} }
+
+// pender is implemented by tabs that can hold changes the user has not
+// applied yet. The root model warns before quitting while any are pending.
+type pender interface {
+	pending() int
+}
+
+// newTable builds a bubbles table with the app's palette. Cells must be plain
+// text: the table cuts them without understanding ANSI codes, so a styled
+// cell loses its text on a color terminal.
 func newTable(columns []table.Column, height int) table.Model {
 	t := table.New(
 		table.WithColumns(columns),

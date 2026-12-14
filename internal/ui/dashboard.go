@@ -41,7 +41,7 @@ func (d dashboard) view(_ int, snap snapshot) string {
 
 	s := snap.status
 	online := 0
-	for _, p := range s.Peer {
+	for _, p := range s.Machines() {
 		if p.Online {
 			online++
 		}
@@ -56,7 +56,7 @@ func (d dashboard) view(_ int, snap snapshot) string {
 		{"This machine", self},
 		{"Tailscale IPs", strings.Join(s.TailscaleIPs, ", ")},
 		{"Tailnet", s.MagicDNSSuffix},
-		{"Peers online", fmt.Sprintf("%d of %d", online, len(s.Peer))},
+		{"Peers online", fmt.Sprintf("%d of %d", online, len(s.Machines()))},
 		{"Version", s.Version},
 	}
 	for _, r := range rows {

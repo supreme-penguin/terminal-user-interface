@@ -28,6 +28,7 @@ type option struct{ label, value string }
 // prefRow describes one editable preference.
 type prefRow struct {
 	label string
+	desc  string // one line shown while the row is selected
 	flag  string // name accepted by `tailscale set`
 	kind  rowKind
 	opts  []option
@@ -55,6 +56,7 @@ type prefsTab struct {
 
 	loaded   bool
 	fetching bool
+	err      error // why the last read failed, if it did
 	prefs    tailscale.Prefs
 	exits    []option // "(none)" plus machines offering to be exit nodes
 
@@ -71,7 +73,16 @@ func newPrefs(client *tailscale.Client, keys keyMap) prefsTab {
 	return prefsTab{client: client, keys: keys, staged: map[string]string{}, input: in}
 }
 
-func (p prefsTab) title() string { return "Preferences" }
+// title carries the number of unapplied changes, so they are visible from
+// every other tab.
+func (p prefsTab) title() string {
+	if n := p.pending(); n > 0 {
+		return fmt.Sprintf("Preferences (%d)", n)
+	}
+	return "Preferences"
+}
+
+func (p prefsTab) pending() int { return len(p.staged) }
 
 func (p prefsTab) help() []key.Binding {
 	return []key.Binding{p.keys.Up, p.keys.Down, p.keys.Edit, p.keys.Apply, p.keys.Discard, p.keys.Connect, p.keys.Disconnect, p.keys.Logout}
@@ -82,16 +93,23 @@ func (p prefsTab) capturing() bool { return p.editing }
 // rows returns the editable preferences in display order.
 func (p prefsTab) rows() []prefRow {
 	return []prefRow{
-		{label: "Accept DNS", flag: "accept-dns", kind: rowBool},
-		{label: "Accept routes", flag: "accept-routes", kind: rowBool},
-		{label: "Shields up", flag: "shields-up", kind: rowBool},
-		{label: "SSH server", flag: "ssh", kind: rowBool},
-		{label: "Auto update", flag: "auto-update", kind: rowBool},
-		{label: "Exit node", flag: "exit-node", kind: rowEnum, opts: p.exits},
+		{label: "Accept DNS", flag: "accept-dns", kind: rowBool,
+			desc: "Use the DNS servers and names set by your tailnet admin."},
+		{label: "Accept routes", flag: "accept-routes", kind: rowBool,
+			desc: "Reach networks that other machines share through subnet routes."},
+		{label: "Shields up", flag: "shields-up", kind: rowBool,
+			desc: "Block every incoming connection from the tailnet."},
+		{label: "SSH server", flag: "ssh", kind: rowBool,
+			desc: "Let tailnet members SSH into this machine, as your ACLs allow."},
+		{label: "Auto update", flag: "auto-update", kind: rowBool,
+			desc: "Install new Tailscale versions automatically."},
+		{label: "Exit node", flag: "exit-node", kind: rowEnum, opts: p.exits,
+			desc: "Send all internet traffic through another machine on your tailnet."},
 		{label: "Netfilter", flag: "netfilter-mode", kind: rowEnum, opts: []option{
 			{"on", "on"}, {"nodivert", "nodivert"}, {"off", "off"},
-		}},
-		{label: "Hostname", flag: "hostname", kind: rowText},
+		}, desc: "How much of the Linux firewall Tailscale manages. Keep it on unless you manage it yourself."},
+		{label: "Hostname", flag: "hostname", kind: rowText,
+			desc: "The name other machines see. Empty uses the system host name."},
 	}
 }
 
@@ -160,14 +178,25 @@ func (p prefsTab) update(msg tea.Msg) (tab, tea.Cmd) {
 		}
 		return p, nil
 
+	case refreshMsg:
+		if p.fetching {
+			return p, nil
+		}
+		p.fetching = true
+		return p, p.fetchPrefs()
+
 	case prefsMsg:
+		// On a failure before the first load, the next status poll retries.
 		p.fetching = false
+		p.err = msg.err
 		if msg.err != nil {
-			p.result = "Could not read preferences: " + msg.err.Error()
 			return p, nil
 		}
 		p.loaded = true
 		p.prefs = msg.prefs
+		for flag, v := range p.staged { // drop changes that are now in effect
+			p.stage(flag, v)
+		}
 		return p, nil
 
 	case actionMsg:
@@ -216,21 +245,31 @@ func (p prefsTab) onKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 	case key.Matches(msg, p.keys.Apply):
 		return p.review()
 	case key.Matches(msg, p.keys.Discard):
+		if len(p.staged) == 0 {
+			p.result = ""
+			return p, nil
+		}
 		p.staged = map[string]string{}
 		p.result = "Discarded unapplied changes."
 	case key.Matches(msg, p.keys.Connect):
-		return p, p.action("up", p.client.Up)
+		return p, openModal(&modal{
+			title: "Connect this machine?",
+			lines: []string{"It will be reachable from your tailnet."},
+			onYes: func() tea.Cmd { return p.action("up", p.client.Up) },
+		})
 	case key.Matches(msg, p.keys.Disconnect):
 		return p, openModal(&modal{
-			title: "Disconnect this machine?",
-			lines: []string{"Other devices will stop reaching it until you connect again."},
-			onYes: func() tea.Cmd { return p.action("down", p.client.Down) },
+			title:  "Disconnect this machine?",
+			lines:  []string{"Other devices will stop reaching it until you connect again."},
+			danger: true,
+			onYes:  func() tea.Cmd { return p.action("down", p.client.Down) },
 		})
 	case key.Matches(msg, p.keys.Logout):
 		return p, openModal(&modal{
-			title: "Log out of Tailscale?",
-			lines: []string{"This expires the node key. You will need to log in again to reconnect."},
-			onYes: func() tea.Cmd { return p.action("logout", p.client.Logout) },
+			title:  "Log out of Tailscale?",
+			lines:  []string{"This expires the node key. You will need to log in again to reconnect."},
+			danger: true,
+			onYes:  func() tea.Cmd { return p.action("logout", p.client.Logout) },
 		})
 	}
 	return p, nil
@@ -298,7 +337,7 @@ func (p prefsTab) review() (tab, tea.Cmd) {
 		lines = append(lines, fmt.Sprintf("%s: %s → %s", r.label, displayValue(r, old), displayValue(r, v)))
 	}
 	return p, openModal(&modal{
-		title: fmt.Sprintf("Apply %d change(s)?", len(changes)),
+		title: fmt.Sprintf("Apply %s?", plural(len(changes), "change")),
 		lines: lines,
 		onYes: func() tea.Cmd { return p.applyCmd(changes, "") },
 	})
@@ -333,9 +372,10 @@ func (p prefsTab) onAction(msg actionMsg) (tab, tea.Cmd) {
 			// The CLI needs explicit consent: ask before retrying with it.
 			changes := msg.changes
 			return p, openModal(&modal{
-				title: "This change may disconnect your SSH session",
-				lines: []string{"Continue anyway? Your current SSH session may drop."},
-				onYes: func() tea.Cmd { return p.applyCmd(changes, "lose-ssh") },
+				title:  "This change may disconnect your SSH session",
+				lines:  []string{"Continue anyway? Your current SSH session may drop."},
+				danger: true,
+				onYes:  func() tea.Cmd { return p.applyCmd(changes, "lose-ssh") },
 			})
 		}
 		p.result = "Apply failed: " + describe(msg.err)
@@ -347,11 +387,11 @@ func (p prefsTab) onAction(msg actionMsg) (tab, tea.Cmd) {
 	}
 	if msg.op == "apply" {
 		p.staged = map[string]string{}
-		p.result = fmt.Sprintf("Applied %d change(s).", len(msg.changes))
+		p.result = "Applied " + plural(len(msg.changes), "change") + "."
 	} else {
 		p.result = msg.op + " done."
 	}
-	return p, p.fetchPrefs()
+	return p, refreshAll
 }
 
 // describe gives a short message for an error, with a hint when there is one.
@@ -392,14 +432,13 @@ func displayValue(r prefRow, v string) string {
 	}
 }
 
-func openModal(m *modal) tea.Cmd {
-	return func() tea.Msg { return openModalMsg{m: m} }
-}
-
 func (p prefsTab) view(_ int, snap snapshot) string {
 	if !p.loaded {
 		if snap.err != nil {
 			return errorText(snap.err)
+		}
+		if p.err != nil {
+			return errorText(p.err) + "\n\n" + styles.Subtitle.Render("Retrying…")
 		}
 		return styles.Subtitle.Render("Loading preferences…")
 	}
@@ -426,8 +465,14 @@ func (p prefsTab) view(_ int, snap snapshot) string {
 	}
 
 	b.WriteString("\n")
+	b.WriteString(styles.Subtitle.Render(p.rows()[p.cursor].desc))
+	b.WriteString("\n\n")
+	if p.err != nil {
+		b.WriteString(errorText(p.err))
+		b.WriteString("\n")
+	}
 	if n := len(p.staged); n > 0 {
-		b.WriteString(styles.Warn.Render(fmt.Sprintf("%d unapplied change(s): press a to review", n)))
+		b.WriteString(styles.Warn.Render(plural(n, "unapplied change") + ": a reviews and applies, esc discards"))
 		b.WriteString("\n")
 	}
 	if p.result != "" {

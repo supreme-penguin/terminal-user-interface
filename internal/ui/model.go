@@ -3,6 +3,7 @@ package ui
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -85,13 +86,18 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case statusMsg:
+		recovered := m.snap.err != nil && msg.err == nil
 		m.snap.loaded = true
 		m.snap.err = msg.err
 		if msg.err == nil {
 			m.snap.status = msg.status
 			m.snap.updated = time.Now()
 		}
-		return m.broadcast(msg)
+		next, cmd := m.broadcast(msg)
+		if recovered {
+			cmd = tea.Batch(cmd, refreshAll)
+		}
+		return next, cmd
 	}
 
 	return m.broadcast(msg)
@@ -111,17 +117,12 @@ func (m Model) broadcast(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	// A modal takes every key until it is answered; ctrl+c still quits.
 	if m.modal != nil {
-		switch {
-		case msg.String() == "ctrl+c":
+		if msg.String() == "ctrl+c" {
 			return m, tea.Quit
-		case key.Matches(msg, m.keys.Yes):
-			onYes := m.modal.onYes
-			m.modal = nil
-			return m, onYes()
-		case key.Matches(msg, m.keys.No):
-			m.modal = nil
 		}
-		return m, nil
+		var cmd tea.Cmd
+		m.modal, cmd = m.modal.handleKey(msg, m.keys)
+		return m, cmd
 	}
 
 	// ctrl+c always quits.
@@ -143,12 +144,12 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if !m.tabs[m.active].capturing() {
 		switch {
 		case key.Matches(msg, m.keys.Quit):
-			return m, tea.Quit
+			return m, m.quit()
 		case key.Matches(msg, m.keys.Help):
 			m.showFullHelp = !m.showFullHelp
 			return m, nil
 		case key.Matches(msg, m.keys.Refresh):
-			return m, m.fetchStatus()
+			return m, tea.Batch(m.fetchStatus(), refreshAll)
 		case key.Matches(msg, m.keys.NextTabAlt):
 			m.active = (m.active + 1) % len(m.tabs)
 			return m, nil
@@ -165,6 +166,39 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	tabs[m.active] = t
 	m.tabs = tabs
 	return m, cmd
+}
+
+// pending counts changes the user has staged but not applied, over all tabs.
+func (m Model) pending() int {
+	n := 0
+	for _, t := range m.tabs {
+		if p, ok := t.(pender); ok {
+			n += p.pending()
+		}
+	}
+	return n
+}
+
+// quit exits, asking first if that would drop unapplied changes.
+func (m Model) quit() tea.Cmd {
+	n := m.pending()
+	if n == 0 {
+		return tea.Quit
+	}
+	return openModal(&modal{
+		title:  fmt.Sprintf("Quit without applying %s?", plural(n, "change")),
+		lines:  []string{"The changes staged in Preferences will be lost."},
+		danger: true,
+		onYes:  func() tea.Cmd { return tea.Quit },
+	})
+}
+
+// plural formats a count with its noun, for example "1 change" or "3 files".
+func plural(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
 }
 
 // fetchStatus runs `tailscale status` in the background; the result arrives as a statusMsg.

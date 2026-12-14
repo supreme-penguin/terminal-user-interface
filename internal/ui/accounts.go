@@ -62,6 +62,13 @@ func (a accountsTab) update(msg tea.Msg) (tab, tea.Cmd) {
 		}
 		return a, nil
 
+	case refreshMsg:
+		if a.fetching {
+			return a, nil
+		}
+		a.fetching = true
+		return a, a.fetch()
+
 	case accountsMsg:
 		a.fetching = false
 		a.loaded = true
@@ -77,7 +84,7 @@ func (a accountsTab) update(msg tea.Msg) (tab, tea.Cmd) {
 			return a, nil
 		}
 		a.result = msg.op + " done."
-		return a, a.fetch()
+		return a, refreshAll // another account has its own preferences and shares
 
 	case tea.KeyMsg:
 		return a.onKey(msg)
@@ -95,7 +102,7 @@ func (a *accountsTab) setAccounts(accts []tailscale.Account) {
 		}
 		active := ""
 		if acc.Selected {
-			active = styles.Good.Render("yes")
+			active = "yes"
 		}
 		rows = append(rows, table.Row{name, acc.Tailnet, active})
 	}
@@ -128,7 +135,10 @@ func (a accountsTab) onKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 		client, id := a.client, acc.ID
 		return a, openModal(&modal{
 			title: "Switch account?",
-			lines: []string{"Switch this machine to " + accountName(acc) + "."},
+			lines: []string{
+				"Switch this machine to " + accountName(acc) + ".",
+				"Switching is an alpha feature of the Tailscale CLI. Open connections will drop.",
+			},
 			onYes: func() tea.Cmd {
 				return func() tea.Msg {
 					return accountOpMsg{op: "switch", err: client.SwitchAccount(context.Background(), id)}
@@ -146,6 +156,7 @@ func (a accountsTab) onKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 				fmt.Sprintf("%s will no longer be available for switching here.", accountName(acc)),
 				"The account itself is not deleted; log in again to add it back.",
 			},
+			danger: true,
 			onYes: func() tea.Cmd {
 				return func() tea.Msg {
 					return accountOpMsg{op: "remove", err: client.RemoveAccount(context.Background(), id)}

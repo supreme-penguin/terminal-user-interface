@@ -105,7 +105,7 @@ func (f filesTab) update(msg tea.Msg) (tab, tea.Cmd) {
 
 func (f *filesTab) setHosts(s tailscale.Status) {
 	var hosts []string
-	for _, p := range s.Peer {
+	for _, p := range s.Machines() {
 		if p.Online {
 			hosts = append(hosts, p.HostName)
 		}
@@ -132,6 +132,7 @@ func (f filesTab) onKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 		case 0:
 			if len(f.hosts) > 0 {
 				f.host = (f.host + 1) % len(f.hosts)
+				f.result = ""
 			}
 		case 1:
 			f.editing = true
@@ -156,6 +157,7 @@ func (f filesTab) onEditKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 		f.dir.Blur()
 		return f, nil
 	}
+	f.result = "" // it described the old input
 	var cmd tea.Cmd
 	if f.focus == 1 {
 		f.paths, cmd = f.paths.Update(msg)
@@ -196,7 +198,7 @@ func (f filesTab) send() (tab, tea.Cmd) {
 	return f, tea.Batch(f.spin.Tick, func() tea.Msg {
 		err := client.SendFiles(context.Background(), paths, host)
 		return transferMsg{op: "send", err: err,
-			done: fmt.Sprintf("Sent %d file(s) to %s.", len(paths), host)}
+			done: fmt.Sprintf("Sent %s to %s.", plural(len(paths), "file"), host)}
 	})
 }
 

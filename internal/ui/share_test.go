@@ -64,7 +64,19 @@ func TestFunnelRunsAfterConfirmation(t *testing.T) {
 	m := shareModel(t, fake, 7)
 	m = typeInto(t, m, "3000")
 	m = press(t, m, runeKey('f'))
-	m = press(t, m, runeKey('y'))
+	for _, r := range "y300" { // y is typed, not a confirmation
+		m = press(t, m, runeKey(r))
+	}
+	m = press(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	if m.modal == nil || hasCall(fake.Calls, []string{"funnel", "--bg", "3000"}) {
+		t.Fatal("funnel must not run until the port is typed exactly")
+	}
+	m = press(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = press(t, m, runeKey('f'))
+	for _, r := range "3000" {
+		m = press(t, m, runeKey(r))
+	}
+	m = press(t, m, tea.KeyMsg{Type: tea.KeyEnter})
 	if !hasCall(fake.Calls, []string{"funnel", "--bg", "3000"}) {
 		t.Fatalf("funnel not run; calls = %v", fake.Calls)
 	}

@@ -3,7 +3,9 @@ package ui
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
@@ -12,8 +14,9 @@ import (
 )
 
 type netcheckMsg struct {
-	report tailscale.Netcheck
-	err    error
+	report  tailscale.Netcheck
+	regions map[string]string // DERP region ID -> name; nil if unavailable
+	err     error
 }
 
 type dnsMsg struct {
@@ -29,10 +32,13 @@ type diagnosticsTab struct {
 
 	netBusy bool
 	net     *tailscale.Netcheck
+	regions map[string]string
+	netAt   time.Time
 	netErr  error
 
 	dnsBusy bool
 	dns     string
+	dnsAt   time.Time
 	dnsErr  error
 }
 
@@ -54,6 +60,10 @@ func (d diagnosticsTab) update(msg tea.Msg) (tab, tea.Cmd) {
 		if msg.err == nil {
 			r := msg.report
 			d.net = &r
+			d.netAt = time.Now()
+			if msg.regions != nil {
+				d.regions = msg.regions
+			}
 		}
 		return d, nil
 
@@ -61,6 +71,7 @@ func (d diagnosticsTab) update(msg tea.Msg) (tab, tea.Cmd) {
 		d.dnsBusy = false
 		d.dnsErr = msg.err
 		d.dns = msg.text
+		d.dnsAt = time.Now()
 		return d, nil
 
 	case tea.KeyMsg:
@@ -80,7 +91,12 @@ func (d diagnosticsTab) runNetcheck() tea.Cmd {
 	client := d.client
 	return func() tea.Msg {
 		r, err := client.Netcheck(context.Background())
-		return netcheckMsg{report: r, err: err}
+		if err != nil {
+			return netcheckMsg{err: err}
+		}
+		// Names only make the report readable, so a failure here is ignored.
+		regions, _ := client.DERPRegions(context.Background())
+		return netcheckMsg{report: r, regions: regions}
 	}
 }
 
@@ -96,6 +112,7 @@ func (d diagnosticsTab) view(_ int, _ snapshot) string {
 	var b strings.Builder
 
 	b.WriteString(styles.Title.Render("Netcheck"))
+	b.WriteString(checkedAt(d.netAt))
 	b.WriteString("\n")
 	switch {
 	case d.netBusy:
@@ -105,11 +122,12 @@ func (d diagnosticsTab) view(_ int, _ snapshot) string {
 	case d.net == nil:
 		b.WriteString(styles.Subtitle.Render("Press n to check network conditions."))
 	default:
-		b.WriteString(netcheckText(*d.net))
+		b.WriteString(netcheckText(*d.net, d.regions))
 	}
 
 	b.WriteString("\n\n")
 	b.WriteString(styles.Title.Render("DNS status"))
+	b.WriteString(checkedAt(d.dnsAt))
 	b.WriteString("\n")
 	switch {
 	case d.dnsBusy:
@@ -125,13 +143,23 @@ func (d diagnosticsTab) view(_ int, _ snapshot) string {
 }
 
 // netcheckText summarises a netcheck report for the tab.
-func netcheckText(n tailscale.Netcheck) string {
+func netcheckText(n tailscale.Netcheck, regions map[string]string) string {
+	region := func(id string) string {
+		if name := regions[id]; name != "" {
+			return name
+		}
+		return "region " + id
+	}
+	preferred := "none"
+	if n.PreferredDERP != 0 {
+		preferred = region(strconv.Itoa(n.PreferredDERP))
+	}
 	rows := [][2]string{
 		{"UDP", yesNo(n.UDP)},
 		{"IPv4", yesNo(n.IPv4)},
 		{"IPv6", yesNo(n.IPv6)},
 		{"Captive portal", yesNo(n.CaptivePortal)},
-		{"Preferred DERP", fmt.Sprintf("region %d", n.PreferredDERP)},
+		{"Nearest relay", preferred},
 	}
 	var b strings.Builder
 	for _, r := range rows {
@@ -141,17 +169,25 @@ func netcheckText(n tailscale.Netcheck) string {
 	}
 	lats := n.RegionLatencies()
 	if len(lats) > 0 {
-		b.WriteString(styles.Label.Render("Fastest regions"))
+		b.WriteString(styles.Label.Render("Fastest relays"))
 		b.WriteString("\n")
 		for i, l := range lats {
 			if i == 3 {
 				break
 			}
-			b.WriteString(styles.Value.Render(fmt.Sprintf("  region %s  %s", l.Region, l.Latency.Round(1e6))))
+			b.WriteString(styles.Value.Render(fmt.Sprintf("  %-22s %s", region(l.Region), l.Latency.Round(time.Millisecond))))
 			b.WriteString("\n")
 		}
 	}
 	return strings.TrimRight(b.String(), "\n")
+}
+
+// checkedAt says when a result was read, or "" if there is none yet.
+func checkedAt(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return styles.Subtitle.Render("  checked at " + t.Format("15:04:05"))
 }
 
 func yesNo(v bool) string {

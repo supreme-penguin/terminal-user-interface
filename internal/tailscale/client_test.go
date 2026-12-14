@@ -27,8 +27,8 @@ func TestParseStatus(t *testing.T) {
 	if s.BackendState != "Running" || s.Self == nil || s.Self.HostName != "laptop" {
 		t.Fatalf("unexpected status: %+v", s)
 	}
-	if len(s.Peer) != 2 {
-		t.Fatalf("want 2 peers, got %d", len(s.Peer))
+	if len(s.Machines()) != 2 {
+		t.Fatalf("want 2 peers, got %d", len(s.Machines()))
 	}
 	srv := s.Peer["nPEER1"]
 	if !srv.ExitNode || srv.RxBytes != 2048 || srv.TxBytes != 4096 {
