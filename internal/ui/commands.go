@@ -29,6 +29,10 @@ type commandsTab struct {
 	filtering bool
 	cursor    int
 
+	argFor *tailscale.Command // command waiting for its one argument
+	argCmd tailscale.Command  // last command that asked for an argument
+	arg    textinput.Model
+
 	busy    bool
 	spin    spinner.Model
 	pending string // name of the command running now
@@ -47,6 +51,7 @@ func newCommands(client *tailscale.Client, keys keyMap) commandsTab {
 		client: client,
 		keys:   keys,
 		filter: f,
+		arg:    newInput(),
 		spin:   spinner.New(spinner.WithSpinner(spinner.Dot)),
 	}
 }
@@ -57,7 +62,7 @@ func (c commandsTab) help() []key.Binding {
 	return []key.Binding{c.keys.Up, c.keys.Down, c.keys.Edit, c.keys.Filter}
 }
 
-func (c commandsTab) capturing() bool { return c.filtering }
+func (c commandsTab) capturing() bool { return c.filtering || c.argFor != nil }
 
 // visible returns the commands matching the filter text.
 func (c commandsTab) visible() []tailscale.Command {
@@ -90,6 +95,9 @@ func (c commandsTab) update(msg tea.Msg) (tab, tea.Cmd) {
 		return c, nil
 
 	case tea.KeyMsg:
+		if c.argFor != nil {
+			return c.onArgKey(msg)
+		}
 		if c.filtering {
 			return c.onFilterKey(msg)
 		}
@@ -116,9 +124,41 @@ func (c commandsTab) onKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 		if c.busy || c.cursor >= len(list) {
 			return c, nil
 		}
+		if list[c.cursor].ArgHint != "" {
+			cmd := list[c.cursor]
+			c.argFor = &cmd
+			c.arg.Placeholder = cmd.ArgHint
+			c.arg.SetValue("")
+			c.arg.Focus()
+			return c, nil
+		}
 		return c.run(list[c.cursor])
 	}
 	return c, nil
+}
+
+// onArgKey takes the one value a command needs. enter runs it, esc cancels.
+func (c commandsTab) onArgKey(msg tea.KeyMsg) (tab, tea.Cmd) {
+	switch msg.Type {
+	case tea.KeyEsc:
+		c.argFor = nil
+		c.arg.Blur()
+		return c, nil
+	case tea.KeyEnter:
+		cmd, ok := tailscale.ArgCommand(*c.argFor, c.arg.Value())
+		c.argCmd = *c.argFor
+		c.argFor = nil
+		c.arg.Blur()
+		if !ok {
+			c.err = fmt.Errorf("enter a valid %s", strings.ToLower(c.argCmd.ArgHint))
+			c.done = false
+			return c, nil
+		}
+		return c.run(cmd)
+	}
+	var cmd tea.Cmd
+	c.arg, cmd = c.arg.Update(msg)
+	return c, cmd
 }
 
 func (c commandsTab) onFilterKey(msg tea.KeyMsg) (tab, tea.Cmd) {
@@ -155,6 +195,12 @@ func (c commandsTab) view(_ int, _ snapshot) string {
 
 	b.WriteString(styles.Label.Render("Filter  "))
 	b.WriteString(c.filter.View())
+	b.WriteString("\n")
+	if c.argFor != nil {
+		b.WriteString(styles.Label.Render(fmt.Sprintf("%-8s", c.argFor.ArgHint)))
+		b.WriteString(c.arg.View())
+		b.WriteString(styles.Subtitle.Render("  enter runs, esc cancels"))
+	}
 	b.WriteString("\n\n")
 
 	list := c.visible()

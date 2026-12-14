@@ -6,6 +6,19 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [v0.9.0] - 2026-12-14
+
+Completes the command palette so it covers the CLI's read-only surface.
+
+### Added
+- Palette commands: `lock log`, `exit-node suggest`, `serve status`, `funnel status`, `drive list`, `switch --list`, `licenses`, and two lookups that take a value: `whois <ip>` and `dns query <name>`.
+- Argument prompt: a command that needs a value asks for it. The value must pass `ValidTarget`, so one starting with a dash never reaches the CLI.
+- Tests: the read-only guard now lists each verb's allowed sub-commands and flags; argument commands run with the typed value; flag-like values are refused.
+
+### Notes
+- Lock management and service management are still not in the app. They change security state and need their own confirmations.
+- The palette cannot run state-changing commands; the guard test enforces this.
+
 ## [v0.8.0] - 2026-12-14
 
 Phase 8: command palette, tailnet lock, and services (read-only).

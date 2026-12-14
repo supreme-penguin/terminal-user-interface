@@ -12,6 +12,7 @@ type Command struct {
 	Args    []string      // arguments after "tailscale"
 	Desc    string        // one line for the palette
 	Timeout time.Duration // zero means DefaultTimeout
+	ArgHint string        // non-empty: the palette asks for one value, appended to Args
 }
 
 // ReadOnlyCommands is the fixed list the palette runs. Every entry must be
@@ -28,6 +29,29 @@ var ReadOnlyCommands = []Command{
 	{Name: "exit-node list", Args: []string{"exit-node", "list"}, Desc: "Machines offering to be exit nodes"},
 	{Name: "lock status", Args: []string{"lock", "status"}, Desc: "Tailnet lock state"},
 	{Name: "service list", Args: []string{"service", "list"}, Desc: "Tailscale Services this node can reach"},
+	{Name: "lock log", Args: []string{"lock", "log"}, Desc: "Tailnet lock change history"},
+	{Name: "exit-node suggest", Args: []string{"exit-node", "suggest"}, Desc: "Best available exit node"},
+	{Name: "serve status", Args: []string{"serve", "status"}, Desc: "Current serve configuration"},
+	{Name: "funnel status", Args: []string{"funnel", "status"}, Desc: "Current funnel (public) configuration"},
+	{Name: "drive list", Args: []string{"drive", "list"}, Desc: "Folders shared with the tailnet"},
+	{Name: "switch --list", Args: []string{"switch", "--list"}, Desc: "Logged-in accounts"},
+	{Name: "licenses", Args: []string{"licenses"}, Desc: "Open source license notices (long)"},
+	{Name: "whois", Args: []string{"whois"}, Desc: "Who owns a Tailscale IP", ArgHint: "IP address"},
+	{Name: "dns query", Args: []string{"dns", "query"}, Desc: "Resolve a name with the Tailscale resolver", ArgHint: "name"},
+}
+
+// ArgCommand returns the command with the given value appended to its
+// arguments. The value must pass ValidTarget, so it cannot be read as a flag.
+func ArgCommand(c Command, value string) (Command, bool) {
+	if c.ArgHint == "" {
+		return c, true
+	}
+	if !ValidTarget(value) {
+		return c, false
+	}
+	out := c
+	out.Args = append(append([]string{}, c.Args...), strings.TrimSpace(value))
+	return out, true
 }
 
 // Output is what a palette command printed, with its exit status. Non-zero
