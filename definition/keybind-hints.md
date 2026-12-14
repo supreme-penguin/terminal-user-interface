@@ -67,7 +67,10 @@ Makes keyboard-driven TUIs effortless to learn without cluttering the screen. Di
 3. **Single source of truth**: Every shortcut shown in `Keybind Hints` corresponds to an active `key.Binding` actually handled by `event-loop` or the focused widget.
 
 ## Implementation Decisions (as built)
-- The footer is `global keys + active tab keys` (`helpKeys` in `internal/ui/model.go`). Each tab lists its own bindings in `help()`.
+- The footer order is `tab/shift+tab`, `?`, the active tab's keys, then refresh and quit. A narrow window cuts the end.
+- While a field takes text, only `enter`, `esc`, and the tab keys are listed.
+- Pairs share one entry (`↑/↓ move`). These display-only bindings are in `keys.go` and are never matched.
+- It is assembled (`helpKeys` in `internal/ui/model.go`). Each tab lists its own bindings in `help()`.
 - `tab` and `shift+tab` are shown in the footer on every tab, since they always work (see `tabs.md`, Navigation).
 - The footer is truncated to the window width with ANSI-aware truncation, because `bubbles/help` alone let one line run a few cells past the window.
 - The `?` expanded help shows the global groups plus the active tab's bindings as a final group.

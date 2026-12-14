@@ -67,3 +67,12 @@ Communicates transient outcomes—`"Saved settings"`, `"Copied to clipboard"`, `
 2. **Duplicate suppression (optional)**: Identical consecutive message updates timer instead of stacking duplicates.
 3. **Narrow terminal (`width < 36`)**: Toast shrinks to `width - 4`, wrapping message up to 2–3 lines max and truncating gracefully with `…`.
 4. **Zero focus interruption**: Appearing/expiring a toast causes zero blur/focus events or cursor blinks in active `text-input`.
+
+## Implementation Decisions (as built)
+These win where they differ from the draft above. Code: `internal/ui/toast.go`.
+
+1. Tabs send `notify(text)` or `notifyError(text)`. The root model keeps the list, so a toast shows on any tab.
+2. At most 3, stacked in the bottom-right corner above the status bar, newest at the bottom. A repeated message restarts its time instead of stacking.
+3. Success (`✓`, green border) lasts 5 s; errors (`×`, red border) last 12 s. There is no timer per toast: expired toasts disappear on the next redraw, at most one 3 s poll later.
+4. `esc` clears all toasts, and the active tab still gets the key. Toasts never take keys or the mouse.
+5. A failure is also written in its tab, because its hint may be needed after the toast is gone. Validation messages are shown only in the tab.

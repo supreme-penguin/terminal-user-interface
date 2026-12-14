@@ -80,6 +80,8 @@ These decisions were made while building the Tailscale client. Where they differ
 7. **No mouse navigation** yet. The tab bar is keyboard only.
 8. **Bracket alternates**: `[` goes to the previous tab and `]` to the next, as a fallback for terminals that do not send `shift+tab`. They work only when no text field has focus, so brackets can still be typed in a field. `tab` and `shift+tab` work everywhere.
 
+9. **Number keys** `1` to `9` and `0` jump to the first ten tabs when no text field has focus. Each label starts with its number.
+
 ### Tab bar
 - The bar is drawn on one row and centred on the active tab. When tabs are off-screen, `‹` (left) and `›` (right) show which way they are. The budget is the window width minus 4 cells for those markers, and each extra tab costs its width plus one separator.
 - Tab order: Dashboard, Peers, Exit nodes, Diagnostics, Preferences, Files, Accounts, Serve, Drive, Commands.
@@ -87,8 +89,9 @@ These decisions were made while building the Tailscale client. Where they differ
 ### Layout
 - The app fills the whole terminal. The title and tab bar span the width, the body box takes every remaining row and column, and the footer is the last row.
 - The footer is cut to the window width, so nothing wraps and pushes the layout.
-- Body content taller than the box is clipped, not scrolled. A scroll area is not built yet.
+- Long text scrolls (see `scrollable-area.md`). Anything else taller than the box is clipped.
+- The row above the footer is the status bar (see `status-bar.md`).
 - Below about 20 rows the box keeps a minimum height and the window clips the rest.
 
 ### Keys shown in the footer
-- The footer lists the global keys plus the active tab's own keys. `tab` and `shift+tab` are always shown.
+- The footer starts with the tab keys and `?`, then the active tab's own keys, then the remaining global keys, so a narrow window cuts the least useful ones. `tab` and `shift+tab` are always shown.

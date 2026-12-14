@@ -85,7 +85,7 @@ func (p prefsTab) title() string {
 func (p prefsTab) pending() int { return len(p.staged) }
 
 func (p prefsTab) help() []key.Binding {
-	return []key.Binding{p.keys.Up, p.keys.Down, p.keys.Edit, p.keys.Apply, p.keys.Discard, p.keys.Connect, p.keys.Disconnect, p.keys.Logout}
+	return []key.Binding{p.keys.Move, p.keys.Edit, p.keys.Apply, p.keys.Discard, p.keys.Connect, p.keys.Disconnect, p.keys.Logout}
 }
 
 func (p prefsTab) capturing() bool { return p.editing }
@@ -379,19 +379,19 @@ func (p prefsTab) onAction(msg actionMsg) (tab, tea.Cmd) {
 			})
 		}
 		p.result = "Apply failed: " + describe(msg.err)
-		return p, nil
+		return p, notifyError(p.result)
 	}
 	if msg.err != nil {
 		p.result = msg.op + " failed: " + describe(msg.err)
-		return p, nil
+		return p, notifyError(p.result)
 	}
+	p.result = ""
+	done := map[string]string{"up": "Connected.", "down": "Disconnected.", "logout": "Logged out."}[msg.op]
 	if msg.op == "apply" {
 		p.staged = map[string]string{}
-		p.result = "Applied " + plural(len(msg.changes), "change") + "."
-	} else {
-		p.result = msg.op + " done."
+		done = "Applied " + plural(len(msg.changes), "change") + "."
 	}
-	return p, refreshAll
+	return p, tea.Batch(notify(done), refreshAll)
 }
 
 // describe gives a short message for an error, with a hint when there is one.
@@ -399,9 +399,9 @@ func describe(err error) string {
 	var te *tailscale.Error
 	if errors.As(err, &te) {
 		if h := te.Hint(); h != "" {
-			return te.Kind.String() + " — " + h
+			return te.Kind.String() + ". " + h
 		}
-		return te.Kind.String()
+		return te.Detail()
 	}
 	return err.Error()
 }
@@ -432,7 +432,7 @@ func displayValue(r prefRow, v string) string {
 	}
 }
 
-func (p prefsTab) view(_ int, snap snapshot) string {
+func (p prefsTab) view(snap snapshot) string {
 	if !p.loaded {
 		if snap.err != nil {
 			return errorText(snap.err)
@@ -479,4 +479,9 @@ func (p prefsTab) view(_ int, snap snapshot) string {
 		b.WriteString(styles.Subtitle.Render(p.result))
 	}
 	return strings.TrimRight(b.String(), "\n")
+}
+
+func (p prefsTab) resize(width, _ int) tab {
+	p.input.Width = max(width-18, 8) // 18: marker, label, and cursor
+	return p
 }

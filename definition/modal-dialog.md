@@ -82,4 +82,5 @@ These win where they differ from the draft above. Code: `internal/ui/modal.go`.
    - *Typed* (funnel, serve reset): the user types an exact word, then `enter`. Funnel asks for the port number, reset asks for `reset`. A wrong word keeps the dialog open and says so. `esc` cancels.
 2. The last line always lists the keys that work for that strength. There are no buttons.
 3. The dialog names the exact address, path, or account affected.
-4. A modal takes every key until answered. `ctrl+c` still quits.
+4. It is centred over the whole screen, which is redrawn without color in the muted tone. The box is as wide as its text, up to 72 columns and the window. When the lines do not fit, the last ones become `… N more lines`; the title and the keys always show.
+5. A modal takes every key until answered. `ctrl+c` still quits.

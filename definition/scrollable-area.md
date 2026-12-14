@@ -69,3 +69,12 @@ Allows arbitrarily tall or wide content (long documentation, forms, logs, detail
 2. **Resize while scrolled**: Preserves valid `YOffset` clamped to `[0, maxOffset]` so content never scrolls past blank space at the bottom.
 3. **Mouse wheel over unfocused panel**: Scrolling wheel over an unfocused `Scrollable Area` scrolls it without stealing keyboard focus (unless clicked).
 4. **Wide lines with ANSI codes**: Truncating/slicing horizontal viewport offset uses `x/ansi` so ANSI colors don't break mid-escape.
+
+## Implementation Decisions (as built)
+These win where they differ from the draft above. Code: `internal/ui/scroll.go`.
+
+1. Text wraps to the pane; there is no horizontal scrolling. Tabs become spaces at 8-column stops before wrapping.
+2. The last column is always reserved for the scrollbar, so text does not re-wrap when it appears. The bar (`│` track, `┃` thumb) shows only when the text is taller than the pane.
+3. Keys: `pgup`, `pgdn`, `home`/`g`, `end`/`G`; the wheel moves 3 lines. Arrow keys stay with the list or form on the same tab. Diagnostics has neither, so there the arrows scroll too.
+4. The position is kept when the text or the size changes, and clamped to the new length. New command output starts at the top.
+5. Tabs learn their size through `resize`, so scrolling in `update` and drawing in `view` use the same numbers.

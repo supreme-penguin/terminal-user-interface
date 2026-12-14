@@ -50,14 +50,15 @@ type peersTab struct {
 	remote    string // outcome of the last ssh or nc session
 }
 
+var peerColumns = []table.Column{
+	{Title: "Name", Width: 22},
+	{Title: "Address", Width: 16},
+	{Title: "OS", Width: 9},
+	{Title: "State", Width: 9},
+	{Title: "Path", Width: 12},
+}
+
 func newPeers(client *tailscale.Client, keys keyMap) peersTab {
-	cols := []table.Column{
-		{Title: "Name", Width: 22},
-		{Title: "Address", Width: 16},
-		{Title: "OS", Width: 9},
-		{Title: "State", Width: 9},
-		{Title: "Path", Width: 12},
-	}
 	port := newInput()
 	port.Placeholder = "port"
 	port.CharLimit = 5
@@ -65,7 +66,7 @@ func newPeers(client *tailscale.Client, keys keyMap) peersTab {
 	return peersTab{
 		client: client,
 		keys:   keys,
-		table:  newTable(cols, 10),
+		table:  newTable(peerColumns, 10),
 		pings:  map[string]pingRecord{},
 		port:   port,
 	}
@@ -74,7 +75,7 @@ func newPeers(client *tailscale.Client, keys keyMap) peersTab {
 func (p peersTab) title() string { return "Peers" }
 
 func (p peersTab) help() []key.Binding {
-	return []key.Binding{p.keys.Ping, p.keys.SSH, p.keys.NC}
+	return []key.Binding{p.keys.Move, p.keys.Ping, p.keys.SSH, p.keys.NC}
 }
 
 func (p peersTab) capturing() bool { return p.prompting }
@@ -100,9 +101,14 @@ func (p peersTab) update(msg tea.Msg) (tab, tea.Cmd) {
 		switch {
 		case msg.err != nil:
 			p.remote = msg.op + " ended with an error: " + msg.err.Error()
+			return p, notifyError(p.remote)
 		default:
-			p.remote = msg.op + " session ended."
+			p.remote = ""
+			return p, notify(msg.op + " session ended.")
 		}
+
+	case tea.MouseMsg:
+		scrollTable(&p.table, msg)
 		return p, nil
 
 	case tea.KeyMsg:
@@ -119,6 +125,9 @@ func (p peersTab) update(msg tea.Msg) (tab, tea.Cmd) {
 		}
 	}
 
+	if _, ok := msg.(tea.KeyMsg); !ok {
+		return p, nil
+	}
 	before := p.table.Cursor()
 	var cmd tea.Cmd
 	p.table, cmd = p.table.Update(msg)
@@ -147,7 +156,7 @@ func (p *peersTab) setPeers(s tailscale.Status) {
 			pathText(peer),
 		})
 	}
-	p.table.SetRows(rows)
+	setTableRows(&p.table, rows)
 }
 
 func (p peersTab) selected() (tailscale.Peer, bool) {
@@ -238,7 +247,7 @@ func (p peersTab) startPing() (tab, tea.Cmd) {
 	}
 }
 
-func (p peersTab) view(width int, snap snapshot) string {
+func (p peersTab) view(snap snapshot) string {
 	if !snap.loaded {
 		return styles.Subtitle.Render("Loading peers…")
 	}
@@ -363,4 +372,9 @@ func dateOrDash(t time.Time) string {
 		return "-"
 	}
 	return t.Format("2006-01-02")
+}
+
+func (p peersTab) resize(width, height int) tab {
+	resizeTable(&p.table, peerColumns, width, height-9, 40) // 9: the detail rows below
+	return p
 }

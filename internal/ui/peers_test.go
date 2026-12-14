@@ -54,7 +54,8 @@ func TestRemoteSessionEndIsReported(t *testing.T) {
 	m := peersModel(t)
 	m = press(t, m, runeKey('c')) // prompt open
 	m = press(t, m, tea.KeyMsg{Type: tea.KeyEsc})
-	next, _ := m.Update(remoteDoneMsg{op: "ssh"})
+	next, cmd := m.Update(remoteDoneMsg{op: "ssh"})
+	next = drain(t, next.(Model), cmd)
 	if !strings.Contains(next.(Model).View(), "ssh session ended") {
 		t.Errorf("session end not reported:\n%s", next.(Model).View())
 	}

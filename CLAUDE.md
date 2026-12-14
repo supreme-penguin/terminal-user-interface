@@ -29,12 +29,15 @@ Logs go to `$XDG_CACHE_HOME/terminal-user-interface/app.log` (usually `~/.cache/
 The app is a Bubble Tea program that is a Tailscale client. It has two layers with a hard boundary between them:
 
 - **`internal/tailscale/`** wraps the `tailscale` CLI and imports nothing from the UI. `Runner` executes commands (`ExecRunner` for the real binary, `FakeRunner` for tests). `Client` returns typed results and gives every call a deadline, because a stopped `tailscaled` hangs rather than failing. `Classify` turns failures into `*Error` values with a `Kind` and a `Hint`. Shell out to the CLI; do not talk to the daemon socket directly.
-- **`internal/ui/`** is the Elm loop. `main.go` builds the program with `ui.New(tailscale.NewClient())`. `Model` (in `model.go`) owns the single status poll (`status --json` every 3 s), the top-level tabs, and the global keys. It passes each poll result to every tab as a `statusMsg`, and renders tabs with a shared `snapshot`. Each tab implements the `tab` interface in `tab.go` (`title`, `update`, `view`, `help`). Non-key messages go to every tab, and each tab ignores messages it does not own. Key messages that are not global go to the active tab only. On-demand work (ping, netcheck, DNS status) is a `tea.Cmd` that returns its own message type to the tab that asked.
+- **`internal/ui/`** is the Elm loop. `main.go` builds the program with `ui.New(tailscale.NewClient())`. `Model` (in `model.go`) owns the single status poll (`status --json` every 3 s), the top-level tabs, and the global keys. It passes each poll result to every tab as a `statusMsg`, and renders tabs with a shared `snapshot`. Each tab implements the `tab` interface in `tab.go` (`title`, `update`, `resize`, `view`, `help`, `capturing`). Non-key messages go to every tab, and each tab ignores messages it does not own. Key messages that are not global go to the active tab only. On-demand work (ping, netcheck, DNS status) is a `tea.Cmd` that returns its own message type to the tab that asked.
 - **`internal/ui/keys.go`** is the single source of truth for keybindings. The footer and `?` help come from `keyMap`, so new keys must be added there.
 - **`internal/ui/styles.go`** holds the palette and Lip Gloss styles. Views reference `styles.X`; do not hard-code colors in views.
 
+- **Shared pieces** in `internal/ui`: `layout.go` (`fit`, `overlay`, `split`, `fitColumns`), `scroll.go` (`scrollArea`), `toast.go` (`notify`, `notifyError`), `statusbar.go`. Use these before writing new layout code. Report the outcome of background work with a toast, so it is seen from any tab.
+
 Things that are easy to break:
 
+- Sizes come from `resize`, never from constants. `TestEveryTabFitsTheWindow` checks every tab at three window sizes.
 - A command that returns a message no tab handles fails silently. Tab-owned messages (`pingMsg`, `netcheckMsg`, `dnsMsg`) must be matched in the owning tab's `update`.
 - Tab-specific keys go in `keyMap` in `keys.go` and are listed by the tab's `help()`, so the footer shows only the keys that work on the current tab.
 - A tab that takes typed text returns `true` from `capturing()`. While it does, the root model skips global keys (`q`, `?`, `tab`, `r`) and sends them to the tab; only `ctrl+c` still quits. A modal (`modal.go`) takes every key until answered, with `ctrl+c` still quitting.

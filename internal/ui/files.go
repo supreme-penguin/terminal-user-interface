@@ -61,7 +61,7 @@ func newFiles(client *tailscale.Client, keys keyMap) filesTab {
 func (f filesTab) title() string { return "Files" }
 
 func (f filesTab) help() []key.Binding {
-	return []key.Binding{f.keys.Up, f.keys.Down, f.keys.Edit, f.keys.Send, f.keys.Receive}
+	return []key.Binding{f.keys.Move, f.keys.Edit, f.keys.Send, f.keys.Receive}
 }
 
 func (f filesTab) capturing() bool { return f.editing }
@@ -87,12 +87,11 @@ func (f filesTab) update(msg tea.Msg) (tab, tea.Cmd) {
 		switch {
 		case msg.err != nil:
 			f.result = msg.op + " failed: " + describe(msg.err)
-		case msg.out != "":
-			f.result = msg.done + "\n" + msg.out
+			return f, notifyError(f.result)
 		default:
-			f.result = msg.done
+			f.result = msg.out // the list of received files, if any
+			return f, notify(msg.done)
 		}
-		return f, nil
 
 	case tea.KeyMsg:
 		if f.editing {
@@ -224,7 +223,7 @@ func (f filesTab) receive() (tab, tea.Cmd) {
 	})
 }
 
-func (f filesTab) view(_ int, _ snapshot) string {
+func (f filesTab) view(_ snapshot) string {
 	row := func(i int, label, value string) string {
 		marker := "  "
 		if f.focus == i {
@@ -262,4 +261,10 @@ func expandHome(p string) string {
 		}
 	}
 	return p
+}
+
+func (f filesTab) resize(width, _ int) tab {
+	f.paths.Width = max(width-16, 8) // 16: marker, label, and cursor
+	f.dir.Width = f.paths.Width
+	return f
 }

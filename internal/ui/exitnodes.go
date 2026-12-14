@@ -17,14 +17,15 @@ type exitNodesTab struct {
 	table table.Model
 }
 
+var exitNodeColumns = []table.Column{
+	{Title: "Exit node", Width: 22},
+	{Title: "Address", Width: 16},
+	{Title: "State", Width: 9},
+	{Title: "In use", Width: 8},
+}
+
 func newExitNodes() exitNodesTab {
-	cols := []table.Column{
-		{Title: "Exit node", Width: 22},
-		{Title: "Address", Width: 16},
-		{Title: "State", Width: 9},
-		{Title: "In use", Width: 8},
-	}
-	return exitNodesTab{table: newTable(cols, 10)}
+	return exitNodesTab{table: newTable(exitNodeColumns, 10)}
 }
 
 func (e exitNodesTab) title() string { return "Exit nodes" }
@@ -37,8 +38,11 @@ func (e exitNodesTab) update(msg tea.Msg) (tab, tea.Cmd) {
 		return e, nil
 	}
 	var cmd tea.Cmd
-	if _, ok := msg.(tea.KeyMsg); ok {
+	switch msg := msg.(type) {
+	case tea.KeyMsg:
 		e.table, cmd = e.table.Update(msg)
+	case tea.MouseMsg:
+		scrollTable(&e.table, msg)
 	}
 	return e, cmd
 }
@@ -60,10 +64,10 @@ func (e *exitNodesTab) setNodes(s tailscale.Status) {
 		}
 		rows = append(rows, table.Row{n.HostName, firstIP(n.TailscaleIPs), onlineText(n), inUse})
 	}
-	e.table.SetRows(rows)
+	setTableRows(&e.table, rows)
 }
 
-func (e exitNodesTab) view(_ int, snap snapshot) string {
+func (e exitNodesTab) view(snap snapshot) string {
 	if !snap.loaded {
 		return styles.Subtitle.Render("Loading exit nodes…")
 	}
@@ -82,3 +86,8 @@ func (e exitNodesTab) view(_ int, snap snapshot) string {
 
 // capturing is false: this tab takes no typed text.
 func (e exitNodesTab) capturing() bool { return false }
+
+func (e exitNodesTab) resize(width, height int) tab {
+	resizeTable(&e.table, exitNodeColumns, width, height-3, 40) // a blank line and up to two lines of text
+	return e
+}

@@ -31,6 +31,8 @@ type driveTab struct {
 	err      error
 	result   string
 
+	listing scrollArea
+
 	name   textinput.Model
 	path   textinput.Model
 	focus  int  // 0 = name, 1 = path
@@ -53,7 +55,7 @@ func newDrive(client *tailscale.Client, keys keyMap) driveTab {
 func (d driveTab) title() string { return "Drive" }
 
 func (d driveTab) help() []key.Binding {
-	return []key.Binding{d.keys.Up, d.keys.Down, d.keys.Edit, d.keys.Share, d.keys.Unshare, d.keys.Reload}
+	return []key.Binding{d.keys.Move, d.keys.Edit, d.keys.Share, d.keys.Unshare, d.keys.Reload}
 }
 
 func (d driveTab) capturing() bool { return d.typing }
@@ -81,15 +83,27 @@ func (d driveTab) update(msg tea.Msg) (tab, tea.Cmd) {
 		if msg.err == nil {
 			d.list = msg.text
 		}
+		switch {
+		case d.err != nil:
+			d.listing.setText(errorText(d.err))
+		case d.list == "":
+			d.listing.setText(styles.Subtitle.Render("No folders are shared from this machine."))
+		default:
+			d.listing.setText(d.list)
+		}
 		return d, nil
 
 	case driveOpMsg:
 		if msg.err != nil {
 			d.result = msg.op + " failed: " + describe(msg.err)
-			return d, nil
+			return d, notifyError(d.result)
 		}
-		d.result = msg.done
-		return d, d.fetch()
+		d.result = ""
+		return d, tea.Batch(notify(msg.done), d.fetch())
+
+	case tea.MouseMsg:
+		d.listing.update(msg, d.keys)
+		return d, nil
 
 	case tea.KeyMsg:
 		if d.typing {
@@ -139,6 +153,8 @@ func (d driveTab) onKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 		return d.confirmShare()
 	case key.Matches(msg, d.keys.Unshare):
 		return d.confirmUnshare()
+	default:
+		d.listing.update(msg, d.keys)
 	}
 	return d, nil
 }
@@ -150,6 +166,7 @@ func (d driveTab) onTypingKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 		d.path.Blur()
 		return d, nil
 	}
+	d.result = "" // it described the old input
 	var cmd tea.Cmd
 	if d.focus == 0 {
 		d.name, cmd = d.name.Update(msg)
@@ -204,19 +221,14 @@ func (d driveTab) confirmUnshare() (tab, tea.Cmd) {
 	})
 }
 
-func (d driveTab) view(_ int, _ snapshot) string {
+func (d driveTab) view(_ snapshot) string {
 	if !d.loaded {
 		return styles.Subtitle.Render("Loading shares…")
 	}
 
 	var b strings.Builder
-	if d.err != nil {
-		b.WriteString(errorText(d.err))
-		b.WriteString("\n\n")
-	} else if d.list != "" {
-		b.WriteString(truncateLines(d.list, 8))
-		b.WriteString("\n\n")
-	}
+	b.WriteString(d.listing.view())
+	b.WriteString("\n\n")
 
 	row := func(i int, label string, in textinput.Model) {
 		marker := "  "
@@ -235,4 +247,10 @@ func (d driveTab) view(_ int, _ snapshot) string {
 		b.WriteString(styles.Subtitle.Render("s shares the folder · U stops sharing the name above · l reloads the list."))
 	}
 	return strings.TrimRight(b.String(), "\n")
+}
+
+func (d driveTab) resize(width, height int) tab {
+	d.listing.setSize(width, height-shareFormRows)
+	d.path.Width = max(min(width-14, 60), 8)
+	return d
 }

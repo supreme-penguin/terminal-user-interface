@@ -36,19 +36,20 @@ type accountsTab struct {
 	result   string
 }
 
+var accountColumns = []table.Column{
+	{Title: "Account", Width: 24},
+	{Title: "Tailnet", Width: 24},
+	{Title: "Active", Width: 8},
+}
+
 func newAccounts(client *tailscale.Client, keys keyMap) accountsTab {
-	cols := []table.Column{
-		{Title: "Account", Width: 24},
-		{Title: "Tailnet", Width: 24},
-		{Title: "Active", Width: 8},
-	}
-	return accountsTab{client: client, keys: keys, table: newTable(cols, 8)}
+	return accountsTab{client: client, keys: keys, table: newTable(accountColumns, 8)}
 }
 
 func (a accountsTab) title() string { return "Accounts" }
 
 func (a accountsTab) help() []key.Binding {
-	return []key.Binding{a.keys.Up, a.keys.Down, a.keys.Edit, a.keys.Remove}
+	return []key.Binding{a.keys.Move, a.keys.Edit, a.keys.Remove}
 }
 
 func (a accountsTab) capturing() bool { return false }
@@ -81,10 +82,18 @@ func (a accountsTab) update(msg tea.Msg) (tab, tea.Cmd) {
 	case accountOpMsg:
 		if msg.err != nil {
 			a.result = msg.op + " failed: " + describe(msg.err)
-			return a, nil
+			return a, notifyError(a.result)
 		}
-		a.result = msg.op + " done."
-		return a, refreshAll // another account has its own preferences and shares
+		a.result = ""
+		done := "Switched account."
+		if msg.op == "remove" {
+			done = "Removed the account from this machine."
+		}
+		return a, tea.Batch(notify(done), refreshAll) // another account has its own preferences and shares
+
+	case tea.MouseMsg:
+		scrollTable(&a.table, msg)
+		return a, nil
 
 	case tea.KeyMsg:
 		return a.onKey(msg)
@@ -106,7 +115,7 @@ func (a *accountsTab) setAccounts(accts []tailscale.Account) {
 		}
 		rows = append(rows, table.Row{name, acc.Tailnet, active})
 	}
-	a.table.SetRows(rows)
+	setTableRows(&a.table, rows)
 }
 
 func (a accountsTab) fetch() tea.Cmd {
@@ -176,7 +185,7 @@ func accountName(acc tailscale.Account) string {
 	return acc.Account
 }
 
-func (a accountsTab) view(_ int, _ snapshot) string {
+func (a accountsTab) view(_ snapshot) string {
 	if !a.loaded {
 		return styles.Subtitle.Render("Loading accounts…")
 	}
@@ -199,4 +208,9 @@ func (a accountsTab) view(_ int, _ snapshot) string {
 		b.WriteString(styles.Subtitle.Render("enter switches to the selected account; R removes it from this machine."))
 	}
 	return b.String()
+}
+
+func (a accountsTab) resize(width, height int) tab {
+	resizeTable(&a.table, accountColumns, width, height-3, 48) // a blank line and up to two lines of text
+	return a
 }

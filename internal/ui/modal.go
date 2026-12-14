@@ -1,14 +1,17 @@
 package ui
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
-// modal is a confirmation dialog. While one is open it takes all keys.
+// modal is a confirmation dialog, drawn over the dimmed screen. While one is
+// open it takes all keys.
 //
 // There are three strengths, matched to what a mistake would cost:
 //   - plain: y or enter confirms.
@@ -69,34 +72,56 @@ func (m modal) handleKey(msg tea.KeyMsg, keys keyMap) (*modal, tea.Cmd) {
 	return &m, nil
 }
 
-func (m *modal) view() string {
-	title := styles.Warn
+// view renders the dialog box within the given outer size. When there are more
+// lines than fit, the middle is cut so the title and the keys stay visible.
+func (m *modal) view(maxW, maxH int) string {
+	title, border := styles.Warn, styles.Dialog
 	if m.danger || m.confirmWord != "" {
 		title = styles.Bad
+		border = border.BorderForeground(title.GetForeground())
 	}
 
-	var b strings.Builder
-	b.WriteString(title.Render(m.title))
-	b.WriteString("\n\n")
-	for _, l := range m.lines {
-		b.WriteString(styles.Value.Render(l))
-		b.WriteString("\n")
-	}
-	b.WriteString("\n")
+	hint := "y / enter: confirm   ·   n / esc: cancel"
 	switch {
 	case m.confirmWord != "":
-		b.WriteString(styles.Label.Render("Type " + m.confirmWord + " to confirm: "))
-		b.WriteString(m.input.View())
-		b.WriteString("\n")
-		if m.mismatch {
-			b.WriteString(styles.Warn.Render("That does not match " + m.confirmWord + "."))
-		}
-		b.WriteString("\n")
-		b.WriteString(styles.Subtitle.Render("enter: confirm   ·   esc: cancel"))
+		hint = "enter: confirm   ·   esc: cancel"
 	case m.danger:
-		b.WriteString(styles.Subtitle.Render("y: confirm   ·   n / esc / enter: cancel"))
-	default:
-		b.WriteString(styles.Subtitle.Render("y / enter: confirm   ·   n / esc: cancel"))
+		hint = "y: confirm   ·   n / esc / enter: cancel"
 	}
-	return b.String()
+
+	var foot []string
+	if m.confirmWord != "" {
+		foot = append(foot, styles.Label.Render("Type "+m.confirmWord+" to confirm: ")+m.input.View())
+		warning := ""
+		if m.mismatch {
+			warning = styles.Warn.Render("That does not match " + m.confirmWord + ".")
+		}
+		foot = append(foot, warning)
+	}
+	foot = append(foot, styles.Subtitle.Render(hint))
+
+	// The frame takes 6 columns and 4 rows.
+	inner := lipgloss.Width(m.title)
+	for _, l := range append(append([]string{}, m.lines...), foot...) {
+		inner = max(inner, lipgloss.Width(l))
+	}
+	inner = max(min(inner, maxW-6, 72), 10)
+	wrap := func(s string) []string {
+		return strings.Split(lipgloss.NewStyle().Width(inner).Render(s), "\n")
+	}
+
+	head := append(wrap(title.Render(m.title)), "")
+	tail := []string{""}
+	for _, l := range foot {
+		tail = append(tail, wrap(l)...)
+	}
+	var body []string
+	for _, l := range m.lines {
+		body = append(body, wrap(styles.Value.Render(l))...)
+	}
+	if room := max(maxH-4-len(head)-len(tail), 1); len(body) > room {
+		hidden := len(body) - room + 1
+		body = append(body[:room-1], styles.Subtitle.Render(fmt.Sprintf("… %d more lines", hidden)))
+	}
+	return border.Render(strings.Join(append(append(head, body...), tail...), "\n"))
 }

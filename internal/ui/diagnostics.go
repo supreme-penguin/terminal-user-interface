@@ -40,6 +40,8 @@ type diagnosticsTab struct {
 	dns     string
 	dnsAt   time.Time
 	dnsErr  error
+
+	body scrollArea
 }
 
 func newDiagnostics(client *tailscale.Client, keys keyMap) diagnosticsTab {
@@ -49,10 +51,22 @@ func newDiagnostics(client *tailscale.Client, keys keyMap) diagnosticsTab {
 func (d diagnosticsTab) title() string { return "Diagnostics" }
 
 func (d diagnosticsTab) help() []key.Binding {
-	return []key.Binding{d.keys.Netcheck, d.keys.DNS}
+	return []key.Binding{d.keys.Netcheck, d.keys.DNS, d.keys.Page}
+}
+
+func (d diagnosticsTab) resize(width, height int) tab {
+	d.body.setSize(width, height)
+	d.body.setText(d.report())
+	return d
 }
 
 func (d diagnosticsTab) update(msg tea.Msg) (tab, tea.Cmd) {
+	d, cmd := d.handle(msg)
+	d.body.setText(d.report())
+	return d, cmd
+}
+
+func (d diagnosticsTab) handle(msg tea.Msg) (diagnosticsTab, tea.Cmd) {
 	switch msg := msg.(type) {
 	case netcheckMsg:
 		d.netBusy = false
@@ -82,7 +96,16 @@ func (d diagnosticsTab) update(msg tea.Msg) (tab, tea.Cmd) {
 		case key.Matches(msg, d.keys.DNS) && !d.dnsBusy:
 			d.dnsBusy = true
 			return d, d.runDNS()
+		case key.Matches(msg, d.keys.Up):
+			d.body.vp.ScrollUp(1)
+		case key.Matches(msg, d.keys.Down):
+			d.body.vp.ScrollDown(1)
+		default:
+			d.body.update(msg, d.keys)
 		}
+
+	case tea.MouseMsg:
+		d.body.update(msg, d.keys)
 	}
 	return d, nil
 }
@@ -108,7 +131,10 @@ func (d diagnosticsTab) runDNS() tea.Cmd {
 	}
 }
 
-func (d diagnosticsTab) view(_ int, _ snapshot) string {
+func (d diagnosticsTab) view(_ snapshot) string { return d.body.view() }
+
+// report is the full text of the tab; the scroll area shows part of it.
+func (d diagnosticsTab) report() string {
 	var b strings.Builder
 
 	b.WriteString(styles.Title.Render("Netcheck"))
@@ -137,7 +163,7 @@ func (d diagnosticsTab) view(_ int, _ snapshot) string {
 	case d.dns == "":
 		b.WriteString(styles.Subtitle.Render("Press d to read DNS status."))
 	default:
-		b.WriteString(truncateLines(d.dns, 12))
+		b.WriteString(expandTabs(d.dns))
 	}
 	return b.String()
 }
@@ -195,15 +221,6 @@ func yesNo(v bool) string {
 		return "yes"
 	}
 	return "no"
-}
-
-// truncateLines keeps the first n lines and notes how many were cut.
-func truncateLines(s string, n int) string {
-	lines := strings.Split(s, "\n")
-	if len(lines) <= n {
-		return s
-	}
-	return strings.Join(lines[:n], "\n") + fmt.Sprintf("\n… %d more lines", len(lines)-n)
 }
 
 // capturing is false: this tab takes no typed text.

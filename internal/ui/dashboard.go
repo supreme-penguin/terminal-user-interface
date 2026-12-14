@@ -23,7 +23,7 @@ func (d dashboard) update(msg tea.Msg) (tab, tea.Cmd) { return d, nil }
 
 func (d dashboard) help() []key.Binding { return nil }
 
-func (d dashboard) view(_ int, snap snapshot) string {
+func (d dashboard) view(snap snapshot) string {
 	if !snap.loaded {
 		return styles.Subtitle.Render("Connecting to tailscaled…")
 	}
@@ -83,7 +83,7 @@ func stateText(state string) string {
 func errorText(err error) string {
 	var te *tailscale.Error
 	if errors.As(err, &te) {
-		out := styles.Bad.Render("Error: " + te.Kind.String())
+		out := styles.Bad.Render("Error: " + te.Detail())
 		if hint := te.Hint(); hint != "" {
 			out += "\n" + styles.Subtitle.Render(hint)
 		}
@@ -94,3 +94,6 @@ func errorText(err error) string {
 
 // capturing is false: this tab takes no typed text.
 func (d dashboard) capturing() bool { return false }
+
+// resize does nothing: the content is short and the root model cuts it.
+func (d dashboard) resize(_, _ int) tab { return d }

@@ -6,6 +6,28 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [v0.11.0] - 2026-12-14
+
+Shared pieces: status bar, toasts, scrolling, and real dialogs.
+
+### Added
+- Status bar on every tab: connection state, machine name, exit node in use, unapplied changes, and the time of the last update.
+- Toasts: the outcome of an action shows in the bottom-right corner from any tab. `esc` dismisses them. Errors stay longer and also remain in their tab.
+- Scroll area with a scrollbar for command output, diagnostics, serve entries, and shares. `pgup`/`pgdn`, `home`/`end`, and the mouse wheel scroll. Nothing is cut at 8 or 12 lines any more.
+- Number keys `1`–`9` and `0` jump to a tab; the tab bar shows the numbers.
+- `esc` cancels a running command in the Commands tab.
+
+### Changed
+- Dialogs are drawn over the dimmed screen instead of replacing the body.
+- The Commands tab shows output beside the list (below it in a narrow window). In a 24-row window the output used to be off-screen.
+- The footer lists the active tab's keys before the less urgent global ones, and only the keys that work while a field takes text.
+- Tables adapt to the window width. The name column takes the spare space, and columns drop from the right when there is no room.
+
+### Fixed
+- An unrecognised CLI failure shows what the CLI printed instead of "unknown".
+- A table that was empty for a moment keeps a selected row when its rows come back.
+- Tabs in CLI output keep their columns aligned.
+
 ## [v0.10.0] - 2026-12-14
 
 Safer actions and clearer feedback.

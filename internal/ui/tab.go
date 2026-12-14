@@ -28,8 +28,12 @@ type tab interface {
 	// must ignore messages it does not own. Key messages reach only the
 	// active tab, and only when the key is not a global binding.
 	update(msg tea.Msg) (tab, tea.Cmd)
-	// view renders the tab body for the given content width.
-	view(width int, snap snapshot) string
+	// resize tells the tab how many cells its body has. The root model calls
+	// it whenever that changes, so update can scroll by the same sizes that
+	// view draws with.
+	resize(width, height int) tab
+	// view renders the tab body. Anything past the body size is cut.
+	view(snap snapshot) string
 	// help lists the tab-specific bindings shown in the footer.
 	help() []key.Binding
 	// capturing reports whether the tab is taking typed text (for example an

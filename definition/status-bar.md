@@ -62,3 +62,11 @@ Anchors the bottom edge of the screen as a dependable dashboard strip combining 
 1. **Help expansion (`?`)**: Expanding full help increases `Status Bar` height cleanly and reduces workspace height accordingly; collapsing restores exact layout.
 2. **Long status text**: Truncates cleanly with `…` so Zone C and `keybind-hints` never wrap onto extra rows.
 3. **Zero overlap with overlays**: Floating `toast-notification` positions above the `Status Bar` row (`bottomMargin = statusBar.Height() + 1`) so keybind hints remain readable.
+
+## Implementation Decisions (as built)
+These win where they differ from the draft above. Code: `internal/ui/statusbar.go`.
+
+1. One row directly above the key hints. It replaced a blank row, so the body lost no space. State and hints are separate rows because one 80-column row cannot hold both.
+2. Left: `● connected` (green), `○ <backend state>` (amber), `◌ connecting…` before the first poll, or `✕ <failure> · retrying` (red). Then the machine name and `exit via <node>` if an exit node is in use. The symbol carries the state without color.
+3. Right: the number of unapplied changes (amber) and `updated HH:MM:SS`, the last successful poll.
+4. When both sides do not fit, the right side is dropped.

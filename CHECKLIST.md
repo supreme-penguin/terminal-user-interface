@@ -6,10 +6,10 @@ Items within each group are ordered by priority, highest first. Priority reflect
 
 ## Layout & Containers
 - [x] **[Header / Title Bar](definition/header-title-bar.md)**: Top bar displaying app name and context.
-- [ ] **[Status Bar](definition/status-bar.md)**: Persistent bottom bar showing state and keybinds.
+- [x] **[Status Bar](definition/status-bar.md)**: Persistent bottom bar showing state and keybinds.
 - [x] **[Box / Panel](definition/box-panel.md)**: Bordered container for grouping related content.
 - [x] **[Modal / Dialog](definition/modal-dialog.md)**: Overlay window for alerts, confirmations, or prompts.
-- [ ] **[Scrollable Area](definition/scrollable-area.md)**: Viewport with vertical or horizontal scrolling support.
+- [x] **[Scrollable Area](definition/scrollable-area.md)**: Viewport with vertical or horizontal scrolling support.
 - [x] **[Tabs](definition/tabs.md)**: Switches between multiple views in one area.
 - [ ] **[Split Pane](definition/split-pane.md)**: Divides screen into resizable horizontal/vertical sections.
 - [ ] **[Grid](definition/grid.md)**: Aligns widgets into structured rows and columns.
@@ -36,7 +36,7 @@ Items within each group are ordered by priority, highest first. Priority reflect
 ## Navigation & Feedback
 - [x] **[Keybind Hints](definition/keybind-hints.md)**: Displays available keyboard shortcuts for current context.
 - [ ] **[Focus Ring / Highlight](definition/focus-ring.md)**: Visual indicator showing which widget is active.
-- [ ] **[Toast / Notification](definition/toast-notification.md)**: Temporary popup message for status or errors.
+- [x] **[Toast / Notification](definition/toast-notification.md)**: Temporary popup message for status or errors.
 - [ ] **[Command Palette](definition/command-palette.md)**: Searchable popup for quickly running any action.
 - [ ] **[Breadcrumb](definition/breadcrumb.md)**: Shows current navigation path in nested views.
 - [ ] **[Tooltip](definition/tooltip.md)**: Contextual help text shown on focus/hover.
@@ -52,7 +52,10 @@ Items within each group are ordered by priority, highest first. Priority reflect
 
 Built (checked above), with where each one lives:
 - Header / Title Bar, Box / Panel, Tabs: `internal/ui/model.go` (`View`, `tabBarView`; the tab bar scrolls around the active tab).
-- Modal / Dialog: `internal/ui/modal.go`. It replaces the screen body instead of overlaying it.
+- Modal / Dialog: `internal/ui/modal.go`, drawn over the dimmed screen with `overlay` (`layout.go`).
+- Status Bar: `internal/ui/statusbar.go`.
+- Scrollable Area: `internal/ui/scroll.go`.
+- Toast / Notification: `internal/ui/toast.go`.
 - Text Input: `internal/ui/input.go` (`newInput`, a `bubbles/textinput` with a static cursor).
 - Spinner: `internal/ui/files.go`, `internal/ui/commands.go`.
 - Keybind Hints: footer in `model.go`, generated from `keys.go`.
@@ -60,13 +63,10 @@ Built (checked above), with where each one lives:
 - Event Loop, Terminal Backend, Diff Renderer: provided by Bubble Tea (`main.go` sets alt screen and mouse).
 
 Partly built, not checked:
-- Status Bar: the footer shows keybinds but not connection state; the state is on the dashboard.
 - Checkbox, Radio Group, Dropdown / Select: preferences use on/off rows and value cycling (`internal/ui/prefs.go`), not these widgets.
-- List / Menu, Table / Data Grid: tables are `bubbles/table`; there are no sortable headers and no scrolling beyond the table's own.
-- Scrollable Area: long output is truncated (`truncateLines`), not scrolled.
+- List / Menu, Table / Data Grid: tables are `bubbles/table`; columns adapt to the width (`fitColumns`), but there are no sortable headers.
 - Split Pane: the peer detail sits below the table, not beside it.
 - Focus Ring / Highlight, Focus Manager: focus is a `›` marker and a tab index, with no shared focus model.
-- Toast / Notification: results are shown inline in each tab, not as a popup.
 - Command Palette: a filterable command list in the Commands tab, limited to read-only commands and not a popup.
 
 Not started: Button, Grid, Text Area, Slider, Log / Stream Viewer, Progress Bar, Markdown / Rich Text, Tree View, Sparkline / Chart, Breadcrumb, Tooltip.

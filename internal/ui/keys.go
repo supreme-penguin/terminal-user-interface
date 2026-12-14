@@ -21,9 +21,26 @@ type keyMap struct {
 	Netcheck key.Binding // diagnostics: run netcheck
 	DNS      key.Binding // diagnostics: show DNS status
 
+	// Number keys jump straight to a tab: 1 is the first, 0 the tenth.
+	TabNumber key.Binding
+
 	// List navigation, shared by list-style tabs.
 	Up   key.Binding
 	Down key.Binding
+
+	// Scrolling, shared by panes with long text.
+	PageUp   key.Binding
+	PageDown key.Binding
+	Top      key.Binding
+	Bottom   key.Binding
+
+	// Footer entries only: each stands for a pair of the bindings above, to
+	// save room. They are never matched against a key press.
+	Tabs   key.Binding
+	Move   key.Binding
+	Page   key.Binding
+	Accept key.Binding
+	Leave  key.Binding
 
 	// Preferences tab.
 	Edit       key.Binding // toggle, cycle, or edit the selected preference
@@ -58,7 +75,7 @@ type keyMap struct {
 	// Commands tab.
 	Run    key.Binding // run the selected command
 	Filter key.Binding // start typing a filter for the list
-	Clear  key.Binding // clear the filter
+	Cancel key.Binding // stop the running command, or clear the filter
 
 	// Confirmation modal.
 	Yes key.Binding
@@ -72,15 +89,28 @@ func newKeyMap() keyMap {
 		NextTabAlt: key.NewBinding(key.WithKeys("]"), key.WithHelp("]", "next tab")),
 		PrevTabAlt: key.NewBinding(key.WithKeys("["), key.WithHelp("[", "prev tab")),
 		Refresh:    key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "refresh")),
-		Help:       key.NewBinding(key.WithKeys("?"), key.WithHelp("?", "more help")),
+		Help:       key.NewBinding(key.WithKeys("?"), key.WithHelp("?", "help")),
 		Quit:       key.NewBinding(key.WithKeys("q", "ctrl+c"), key.WithHelp("q", "quit")),
 
 		Ping:     key.NewBinding(key.WithKeys("p"), key.WithHelp("p", "ping peer")),
 		Netcheck: key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "netcheck")),
 		DNS:      key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "dns status")),
 
+		TabNumber: key.NewBinding(key.WithKeys("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"), key.WithHelp("1-9, 0", "go to tab")),
+
 		Up:   key.NewBinding(key.WithKeys("up", "k"), key.WithHelp("↑/k", "up")),
 		Down: key.NewBinding(key.WithKeys("down", "j"), key.WithHelp("↓/j", "down")),
+
+		PageUp:   key.NewBinding(key.WithKeys("pgup"), key.WithHelp("pgup", "scroll up")),
+		PageDown: key.NewBinding(key.WithKeys("pgdown"), key.WithHelp("pgdn", "scroll down")),
+		Top:      key.NewBinding(key.WithKeys("home", "g"), key.WithHelp("home/g", "top")),
+		Bottom:   key.NewBinding(key.WithKeys("end", "G"), key.WithHelp("end/G", "bottom")),
+
+		Tabs:   key.NewBinding(key.WithKeys("tab", "shift+tab"), key.WithHelp("tab/shift+tab", "tabs")),
+		Move:   key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("↑/↓", "move")),
+		Page:   key.NewBinding(key.WithKeys("pgup", "pgdown"), key.WithHelp("pgup/pgdn", "scroll")),
+		Accept: key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "accept")),
+		Leave:  key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "stop typing")),
 
 		Edit:       key.NewBinding(key.WithKeys("enter", " "), key.WithHelp("enter", "change")),
 		Apply:      key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "apply changes")),
@@ -105,7 +135,7 @@ func newKeyMap() keyMap {
 		Reload:  key.NewBinding(key.WithKeys("l"), key.WithHelp("l", "reload list")),
 
 		Run:    key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "run")),
-		Clear:  key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "clear filter")),
+		Cancel: key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "cancel/clear filter")),
 		Filter: key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "filter")),
 
 		Yes: key.NewBinding(key.WithKeys("y", "enter"), key.WithHelp("y", "confirm")),
@@ -115,14 +145,14 @@ func newKeyMap() keyMap {
 
 // ShortHelp is the global part of the footer.
 func (k keyMap) ShortHelp() []key.Binding {
-	return []key.Binding{k.NextTab, k.PrevTab, k.Refresh, k.Help, k.Quit}
+	return []key.Binding{k.Tabs, k.Help, k.Refresh, k.Quit}
 }
 
 // FullHelp is the global part of the expanded "?" help.
 func (k keyMap) FullHelp() [][]key.Binding {
 	return [][]key.Binding{
 		{k.NextTab, k.PrevTab},
-		{k.NextTabAlt, k.PrevTabAlt},
+		{k.NextTabAlt, k.PrevTabAlt, k.TabNumber},
 		{k.Refresh},
 		{k.Help, k.Quit},
 	}

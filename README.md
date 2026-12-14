@@ -39,6 +39,10 @@ internal/ui/
   drive.go                   Drive tab: share folders
   input.go                   text fields (static cursor)
   modal.go                   confirmation dialog
+  layout.go                  fit, overlay, split panes, table columns
+  scroll.go                  scrollable text with a scrollbar
+  toast.go                   short outcome messages
+  statusbar.go               connection state strip
   keys.go                    keybindings (also feed the help footer)
   styles.go                  palette and Lip Gloss styles
 ```
@@ -46,7 +50,7 @@ internal/ui/
 ## UX conventions used
 
 - Alt-screen, so the terminal is restored on exit.
-- `tab` / `shift+tab` switch tabs (wrapping, and also from inside text fields); `r` refreshes; `?` toggles the full help; `q` or `ctrl+c` quits.
+- `tab` / `shift+tab` switch tabs (wrapping, and also from inside text fields); `1`–`9` and `0` jump to a tab; `r` refreshes; `?` toggles the full help; `q` or `ctrl+c` quits.
 - Peers: `p` pings the selected peer. Diagnostics: `n` runs netcheck, `d` reads DNS status.
 - Commands: `/` filters the read-only list, `enter` runs the selected command.
 - Peers: `s` opens an SSH session; `c` connects to a port with `tailscale nc` (both hand the terminal to the CLI until they end).
@@ -56,6 +60,7 @@ internal/ui/
 - Preferences: `enter` changes a value, `a` reviews and applies staged changes, `esc` discards them. `u` connects, `x` disconnects, `L` logs out, all after confirmation.
 - Destructive dialogs confirm only with `y`; funnel and serve reset ask for a typed word.
 - Errors show the failure kind and a hint for the next step.
+- `pgup`/`pgdn` and the mouse wheel scroll long text; `esc` dismisses messages.
 - Layout is re-centred on every `WindowSizeMsg`, so resizing works.
 - Colors adapt to light and dark terminals.
 

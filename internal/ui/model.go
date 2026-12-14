@@ -38,6 +38,8 @@ type Model struct {
 	keys          keyMap
 	help          help.Model
 	showFullHelp  bool
+	toasts        []toast
+	bodyW, bodyH  int // last size sent to the tabs
 }
 
 // New returns the initial model for the given Tailscale client.
@@ -69,6 +71,27 @@ func (m Model) Init() tea.Cmd {
 
 // Update handles messages and returns the next model state.
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	next, cmd := m.route(msg)
+	return next.resizeTabs(), cmd
+}
+
+// resizeTabs passes the body size to the tabs when it has changed, which
+// happens on a window resize and when the full help opens or closes.
+func (m Model) resizeTabs() Model {
+	w, h := m.bodySize()
+	if m.width == 0 || (w == m.bodyW && h == m.bodyH) {
+		return m
+	}
+	m.bodyW, m.bodyH = w, h
+	tabs := make([]tab, len(m.tabs))
+	for i, t := range m.tabs {
+		tabs[i] = t.resize(w, h)
+	}
+	m.tabs = tabs
+	return m
+}
+
+func (m Model) route(msg tea.Msg) (Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
@@ -78,7 +101,18 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyMsg:
 		return m.handleKey(msg)
 
+	case tea.MouseMsg:
+		if m.modal != nil {
+			return m, nil
+		}
+		return m.toActive(msg)
+
+	case toastMsg:
+		m.toasts = addToast(m.toasts, msg, time.Now())
+		return m, nil
+
 	case pollMsg:
+		m.toasts = liveToasts(m.toasts, time.Now())
 		return m, tea.Batch(m.fetchStatus(), pollAfter())
 
 	case openModalMsg:
@@ -104,7 +138,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 // broadcast sends a non-key message to every tab.
-func (m Model) broadcast(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m Model) broadcast(msg tea.Msg) (Model, tea.Cmd) {
 	tabs := make([]tab, len(m.tabs))
 	cmds := make([]tea.Cmd, len(m.tabs))
 	for i, t := range m.tabs {
@@ -114,7 +148,17 @@ func (m Model) broadcast(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, tea.Batch(cmds...)
 }
 
-func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+// toActive sends a message to the active tab only.
+func (m Model) toActive(msg tea.Msg) (Model, tea.Cmd) {
+	tabs := make([]tab, len(m.tabs))
+	copy(tabs, m.tabs)
+	t, cmd := tabs[m.active].update(msg)
+	tabs[m.active] = t
+	m.tabs = tabs
+	return m, cmd
+}
+
+func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	// A modal takes every key until it is answered; ctrl+c still quits.
 	if m.modal != nil {
 		if msg.String() == "ctrl+c" {
@@ -156,16 +200,19 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		case key.Matches(msg, m.keys.PrevTabAlt):
 			m.active = (m.active - 1 + len(m.tabs)) % len(m.tabs)
 			return m, nil
+		case key.Matches(msg, m.keys.TabNumber):
+			i := (int(msg.String()[0]-'0') + 9) % 10 // "1" -> 0, "0" -> 9
+			if i < len(m.tabs) {
+				m.active = i
+			}
+			return m, nil
+		case msg.Type == tea.KeyEsc:
+			m.toasts = nil // the active tab still gets the key
 		}
 	}
 
 	// Everything else goes to the active tab.
-	tabs := make([]tab, len(m.tabs))
-	copy(tabs, m.tabs)
-	t, cmd := tabs[m.active].update(msg)
-	tabs[m.active] = t
-	m.tabs = tabs
-	return m, cmd
+	return m.toActive(msg)
 }
 
 // pending counts changes the user has staged but not applied, over all tabs.
@@ -214,54 +261,55 @@ func pollAfter() tea.Cmd {
 	return tea.Tick(pollInterval, func(t time.Time) tea.Msg { return pollMsg(t) })
 }
 
-// View renders the whole screen. The title, tab bar and footer span the
-// window; the body box takes every remaining row and column.
+// chrome is the number of rows around the body box: the title, the tab bar, a
+// blank line after each, the status bar, and the footer.
+func (m Model) chrome() int { return 5 + lipgloss.Height(m.footerView()) }
+
+// boxHeight is the outer height of the body box. A tiny terminal keeps a
+// usable box and lets the window clip.
+func (m Model) boxHeight() int { return max(m.height-m.chrome(), 5) }
+
+// bodySize is the space inside the box: its border takes one cell on every
+// side, and its padding two columns and one row.
+func (m Model) bodySize() (width, height int) {
+	return max(m.width-6, 10), m.boxHeight() - 4
+}
+
+// View renders the whole screen. The title, tab bar, status bar and footer
+// span the window; the body box takes every remaining row and column. Dialogs
+// and toasts are drawn over that.
 func (m Model) View() string {
 	if m.width == 0 {
 		return "loading…"
 	}
 
-	header := styles.Title.Width(m.width).Render("Tailscale")
-	tabs := m.tabBarView()
-	footer := fitWidth(m.footerView(), m.width)
-
-	// Rows used by everything except the box: header, tabs, footer, and the
-	// three blank separator lines (after header, after tabs, after the box).
-	fixed := lipgloss.Height(header) + lipgloss.Height(tabs) + lipgloss.Height(footer) + 3
-	boxOuterH := m.height - fixed
-	if boxOuterH < 4 {
-		boxOuterH = 4 // tiny terminal: keep a usable box, let the window clip
-	}
-
-	// Box frame: border (1 cell each side) and padding (2 cells each side,
-	// 1 row top and bottom). Lip Gloss sizes include padding, not the border.
-	boxInnerW := m.width - 2
-	boxInnerH := boxOuterH - 2
-	bodyWidth := boxInnerW - 4
-	if bodyWidth < 10 {
-		bodyWidth = 10
-	}
-
-	body := m.tabs[m.active].view(bodyWidth, m.snap)
-	if m.modal != nil {
-		body = m.modal.view()
-	}
-
+	w, h := m.bodySize()
 	box := styles.Box.
-		Width(boxInnerW).
-		Height(boxInnerH).
-		MaxHeight(boxOuterH).
-		Render(body)
+		Width(m.width - 2). // Lip Gloss sizes include padding, not the border
+		Render(fit(m.tabs[m.active].view(m.snap), w, h))
 
-	return lipgloss.JoinVertical(lipgloss.Left,
-		header,
+	screen := lipgloss.JoinVertical(lipgloss.Left,
+		styles.Title.Width(m.width).Render("Tailscale"),
 		"",
-		tabs,
+		m.tabBarView(),
 		"",
 		box,
-		"",
-		footer,
+		m.statusBarView(),
+		fitWidth(m.footerView(), m.width),
 	)
+
+	if m.modal != nil {
+		dialog := m.modal.view(m.width-4, m.height-2)
+		screen = overlay(dim(screen), dialog,
+			(m.width-lipgloss.Width(dialog))/2, (m.height-lipgloss.Height(dialog))/2)
+	}
+	if live := liveToasts(m.toasts, time.Now()); len(live) > 0 {
+		cards := toastsView(live, m.width)
+		bottom := m.height - lipgloss.Height(m.footerView()) - 1 // above the status bar
+		screen = overlay(screen, cards,
+			m.width-lipgloss.Width(cards)-1, bottom-lipgloss.Height(cards))
+	}
+	return screen
 }
 
 // fitWidth cuts every line of s to at most width cells, keeping ANSI styling intact.
@@ -279,10 +327,11 @@ func (m Model) tabBarView() string {
 	labels := make([]string, len(m.tabs))
 	widths := make([]int, len(m.tabs))
 	for i, t := range m.tabs {
+		label := fmt.Sprintf("%d %s", (i+1)%10, t.title())
 		if i == m.active {
-			labels[i] = styles.TabActive.Render(t.title())
+			labels[i] = styles.TabActive.Render(label)
 		} else {
-			labels[i] = styles.TabInactive.Render(t.title())
+			labels[i] = styles.TabInactive.Render(label)
 		}
 		widths[i] = lipgloss.Width(labels[i])
 	}
@@ -322,17 +371,31 @@ func (m Model) tabBarView() string {
 
 func (m Model) footerView() string {
 	m.help.ShowAll = m.showFullHelp
-	return m.help.View(helpKeys{global: m.keys, extra: m.tabs[m.active].help()})
+	return m.help.View(helpKeys{
+		global: m.keys,
+		extra:  m.tabs[m.active].help(),
+		typing: m.tabs[m.active].capturing(),
+	})
 }
 
-// helpKeys merges the global bindings with the active tab's bindings.
+// helpKeys merges the global bindings with the active tab's bindings. While
+// a field takes text, it lists only the keys that still act as keys.
 type helpKeys struct {
 	global keyMap
 	extra  []key.Binding
+	typing bool
 }
 
+// ShortHelp puts the tab's own keys before the less urgent global ones,
+// because a narrow window cuts the end of the line.
 func (h helpKeys) ShortHelp() []key.Binding {
-	return append(h.global.ShortHelp(), h.extra...)
+	k := h.global
+	if h.typing {
+		return []key.Binding{k.Accept, k.Leave, k.Tabs}
+	}
+	out := []key.Binding{k.Tabs, k.Help}
+	out = append(out, h.extra...)
+	return append(out, k.Refresh, k.Quit)
 }
 
 func (h helpKeys) FullHelp() [][]key.Binding {

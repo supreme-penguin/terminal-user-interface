@@ -38,6 +38,8 @@ type serveTab struct {
 	err      error
 	result   string
 
+	listing scrollArea
+
 	port   textinput.Model
 	domain textinput.Model
 	focus  int  // 0 = port, 1 = cert domain
@@ -60,7 +62,7 @@ func newServe(client *tailscale.Client, keys keyMap) serveTab {
 func (s serveTab) title() string { return "Serve" }
 
 func (s serveTab) help() []key.Binding {
-	return []key.Binding{s.keys.Up, s.keys.Down, s.keys.Edit, s.keys.Serve, s.keys.Funnel, s.keys.Cert, s.keys.Reset}
+	return []key.Binding{s.keys.Move, s.keys.Edit, s.keys.Serve, s.keys.Funnel, s.keys.Cert, s.keys.Reset}
 }
 
 func (s serveTab) capturing() bool { return s.typing }
@@ -94,15 +96,20 @@ func (s serveTab) update(msg tea.Msg) (tab, tea.Cmd) {
 		if msg.err == nil {
 			s.cfg = msg.cfg
 		}
+		s.listing.setText(s.listText())
 		return s, nil
 
 	case serveOpMsg:
 		if msg.err != nil {
 			s.result = msg.op + " failed: " + describe(msg.err)
-			return s, nil
+			return s, notifyError(s.result)
 		}
-		s.result = msg.done
-		return s, s.fetch()
+		s.result = ""
+		return s, tea.Batch(notify(msg.done), s.fetch())
+
+	case tea.MouseMsg:
+		s.listing.update(msg, s.keys)
+		return s, nil
 
 	case tea.KeyMsg:
 		if s.typing {
@@ -157,6 +164,8 @@ func (s serveTab) onKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 				}
 			},
 		})
+	default:
+		s.listing.update(msg, s.keys)
 	}
 	return s, nil
 }
@@ -168,6 +177,7 @@ func (s serveTab) onTypingKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 		s.domain.Blur()
 		return s, nil
 	}
+	s.result = "" // it described the old input
 	var cmd tea.Cmd
 	if s.focus == 0 {
 		s.port, cmd = s.port.Update(msg)
@@ -269,11 +279,45 @@ func (s serveTab) selfName() string {
 	return "this-node"
 }
 
-func (s serveTab) view(_ int, _ snapshot) string {
+func (s serveTab) view(_ snapshot) string {
 	if !s.loaded {
 		return styles.Subtitle.Render("Loading serve settings…")
 	}
 
+	var b strings.Builder
+	b.WriteString(s.listing.view())
+	b.WriteString("\n\n")
+	row := func(i int, label string, in textinput.Model) {
+		marker := "  "
+		if s.focus == i {
+			marker = styles.Selected.Render("› ")
+		}
+		b.WriteString(marker + styles.Label.Render(fmt.Sprintf("%-14s", label)) + in.View() + "\n")
+	}
+	row(0, "Port", s.port)
+	row(1, "Cert domain", s.domain)
+
+	b.WriteString("\n")
+	if s.result != "" {
+		b.WriteString(styles.Value.Render(s.result))
+	} else {
+		b.WriteString(styles.Subtitle.Render("s shares the port on your tailnet · f publishes it on the internet · c fetches a certificate."))
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
+
+// shareFormRows is the space below the list in the Serve and Drive tabs: a
+// blank line, two fields, a blank line, and up to two lines of text.
+const shareFormRows = 6
+
+func (s serveTab) resize(width, height int) tab {
+	s.listing.setSize(width, height-shareFormRows)
+	s.domain.Width = max(min(width-18, 60), 8)
+	return s
+}
+
+// listText lists what this machine shares.
+func (s serveTab) listText() string {
 	var b strings.Builder
 	if s.err != nil {
 		b.WriteString(errorText(s.err))
@@ -293,24 +337,6 @@ func (s serveTab) view(_ int, _ snapshot) string {
 		}
 		b.WriteString(styles.Value.Render(line))
 		b.WriteString("\n")
-	}
-
-	b.WriteString("\n")
-	row := func(i int, label string, in textinput.Model) {
-		marker := "  "
-		if s.focus == i {
-			marker = styles.Selected.Render("› ")
-		}
-		b.WriteString(marker + styles.Label.Render(fmt.Sprintf("%-14s", label)) + in.View() + "\n")
-	}
-	row(0, "Port", s.port)
-	row(1, "Cert domain", s.domain)
-
-	b.WriteString("\n")
-	if s.result != "" {
-		b.WriteString(styles.Value.Render(s.result))
-	} else {
-		b.WriteString(styles.Subtitle.Render("s shares the port on your tailnet · f publishes it on the internet · c fetches a certificate."))
 	}
 	return strings.TrimRight(b.String(), "\n")
 }

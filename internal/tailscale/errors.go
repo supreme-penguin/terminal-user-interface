@@ -57,6 +57,21 @@ func (e *Error) Error() string {
 	return msg
 }
 
+// Detail is the short label for the failure. An unrecognised failure has no
+// useful label, so it is the first line the CLI printed instead.
+func (e *Error) Detail() string {
+	if e.Kind != KindUnknown {
+		return e.Kind.String()
+	}
+	if s := strings.TrimSpace(e.Stderr); s != "" {
+		return firstLine(s)
+	}
+	if e.Err != nil {
+		return e.Err.Error()
+	}
+	return "unknown failure"
+}
+
 // Unwrap exposes the underlying error.
 func (e *Error) Unwrap() error { return e.Err }
 

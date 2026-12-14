@@ -30,6 +30,10 @@ var styles = struct {
 	Good        lipgloss.Style
 	Warn        lipgloss.Style
 	Bad         lipgloss.Style
+	Divider     lipgloss.Style
+	Dialog      lipgloss.Style
+	ToastGood   lipgloss.Style
+	ToastBad    lipgloss.Style
 }{
 	Title: lipgloss.NewStyle().
 		Bold(true).
@@ -63,4 +67,20 @@ var styles = struct {
 	Good:  lipgloss.NewStyle().Bold(true).Foreground(colorGood),
 	Warn:  lipgloss.NewStyle().Bold(true).Foreground(colorWarn),
 	Bad:   lipgloss.NewStyle().Bold(true).Foreground(colorBad),
+
+	Divider: lipgloss.NewStyle().Foreground(colorMuted),
+	Dialog: lipgloss.NewStyle().
+		Border(lipgloss.RoundedBorder()).
+		BorderForeground(colorWarn).
+		Padding(1, 2),
+	ToastGood: lipgloss.NewStyle().
+		Border(lipgloss.RoundedBorder()).
+		BorderForeground(colorGood).
+		Foreground(colorText).
+		Padding(0, 1),
+	ToastBad: lipgloss.NewStyle().
+		Border(lipgloss.RoundedBorder()).
+		BorderForeground(colorBad).
+		Foreground(colorText).
+		Padding(0, 1),
 }
