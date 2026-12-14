@@ -1,0 +1,60 @@
+{
+  "Version": "1.100.0-example",
+  "BackendState": "Running",
+  "HaveNodeKey": true,
+  "TUN": true,
+  "AuthURL": "",
+  "TailscaleIPs": ["100.64.0.1", "fd7a:115c:a1e0::1"],
+  "MagicDNSSuffix": "example.ts.net",
+  "Self": {
+    "ID": "nSELF",
+    "HostName": "laptop",
+    "DNSName": "laptop.example.ts.net.",
+    "OS": "linux",
+    "TailscaleIPs": ["100.64.0.1"],
+    "Online": true,
+    "Active": false,
+    "ExitNode": false,
+    "ExitNodeOption": false,
+    "Relay": "bom",
+    "CurAddr": "",
+    "RxBytes": 0,
+    "TxBytes": 0,
+    "LastSeen": "0001-01-01T00:00:00Z",
+    "LastHandshake": "0001-01-01T00:00:00Z",
+    "KeyExpiry": "2027-05-01T00:00:00Z"
+  },
+  "Peer": {
+    "nPEER1": {
+      "ID": "nPEER1",
+      "HostName": "server",
+      "DNSName": "server.example.ts.net.",
+      "OS": "linux",
+      "TailscaleIPs": ["100.64.0.2"],
+      "Online": true,
+      "Active": true,
+      "ExitNode": true,
+      "ExitNodeOption": true,
+      "Relay": "lhr",
+      "CurAddr": "203.0.113.5:41641",
+      "RxBytes": 2048,
+      "TxBytes": 4096,
+      "LastSeen": "2026-12-14T10:00:00Z",
+      "LastHandshake": "2026-12-14T09:59:00Z"
+    },
+    "nPEER2": {
+      "ID": "nPEER2",
+      "HostName": "phone",
+      "DNSName": "phone.example.ts.net.",
+      "OS": "android",
+      "TailscaleIPs": ["100.64.0.3"],
+      "Online": false,
+      "Active": false,
+      "Relay": "",
+      "CurAddr": "",
+      "RxBytes": 0,
+      "TxBytes": 0,
+      "LastSeen": "2026-12-10T08:00:00Z"
+    }
+  }
+}
