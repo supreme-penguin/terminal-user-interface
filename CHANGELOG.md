@@ -6,6 +6,24 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [v0.3.0] - 2026-12-14
+
+Phase 3: read-only diagnostics.
+
+### Added
+- Peers tab: table of the other machines (name, address, OS, state, path) with a detail pane for the selected one (DNS name, addresses, traffic, last seen, key expiry). `p` pings the selected peer and shows the result (replies, average latency, direct or relayed).
+- Exit nodes tab: machines that offer to be exit nodes, with the one in use marked. Read-only; choosing one comes with Preferences.
+- Diagnostics tab: `n` runs `netcheck` (UDP, IPv4/IPv6, captive portal, preferred DERP region, fastest regions); `d` shows `dns status`.
+- `tailscale` package: `Netcheck`, `DNSStatus`, `Ping` with a parser for `pong from … via …` replies, and `RunTimeout` for slow commands.
+- Tests for ping parsing (including relayed and no-reply cases), netcheck parsing with its warning line, and the UI flows.
+
+### Changed
+- One status poll now serves every tab. Polling moved from the dashboard to the root model, so the CLI is not queried once per tab.
+- Key messages go to the active tab; the footer shows the global keys plus the active tab's keys.
+
+### Notes
+- `ping` output is parsed after the command finishes, not streamed. Streaming needs a runner that reads output incrementally; this is planned with the remote-session work.
+
 ## [v0.2.0] - 2026-12-14
 
 Phase 2: UI shell and the read-only dashboard.

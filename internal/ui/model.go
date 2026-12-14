@@ -2,7 +2,9 @@
 package ui
 
 import (
+	"context"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/bubbles/help"
 	"github.com/charmbracelet/bubbles/key"
@@ -12,9 +14,22 @@ import (
 	"terminal-user-interface/internal/tailscale"
 )
 
-// Model is the root Bubble Tea model. It owns the tabs and the global keys.
+// pollInterval is how often the root model refreshes status for every tab.
+const pollInterval = 3 * time.Second
+
+type pollMsg time.Time
+
+type statusMsg struct {
+	status tailscale.Status
+	err    error
+}
+
+// Model is the root Bubble Tea model. It owns the status poll, the tabs,
+// and the global keys.
 type Model struct {
 	width, height int
+	client        *tailscale.Client
+	snap          snapshot
 	tabs          []tab
 	active        int
 	keys          keyMap
@@ -24,20 +39,23 @@ type Model struct {
 
 // New returns the initial model for the given Tailscale client.
 func New(client *tailscale.Client) Model {
+	keys := newKeyMap()
 	return Model{
-		tabs: []tab{newDashboard(client)},
-		keys: newKeyMap(),
+		client: client,
+		tabs: []tab{
+			newDashboard(),
+			newPeers(client, keys),
+			newExitNodes(),
+			newDiagnostics(client, keys),
+		},
+		keys: keys,
 		help: help.New(),
 	}
 }
 
-// Init starts every tab (first fetches and polling timers).
+// Init starts the first status fetch and the polling timer.
 func (m Model) Init() tea.Cmd {
-	cmds := make([]tea.Cmd, 0, len(m.tabs))
-	for _, t := range m.tabs {
-		cmds = append(cmds, t.init())
-	}
-	return tea.Batch(cmds...)
+	return tea.Batch(m.fetchStatus(), pollAfter())
 }
 
 // Update handles messages and returns the next model state.
@@ -50,10 +68,25 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case tea.KeyMsg:
 		return m.handleKey(msg)
+
+	case pollMsg:
+		return m, tea.Batch(m.fetchStatus(), pollAfter())
+
+	case statusMsg:
+		m.snap.loaded = true
+		m.snap.err = msg.err
+		if msg.err == nil {
+			m.snap.status = msg.status
+			m.snap.updated = time.Now()
+		}
+		return m.broadcast(msg)
 	}
 
-	// Non-key messages (poll ticks, async results) go to every tab; each tab
-	// ignores the ones it does not own.
+	return m.broadcast(msg)
+}
+
+// broadcast sends a non-key message to every tab.
+func (m Model) broadcast(msg tea.Msg) (tea.Model, tea.Cmd) {
 	tabs := make([]tab, len(m.tabs))
 	cmds := make([]tea.Cmd, len(m.tabs))
 	for i, t := range m.tabs {
@@ -69,14 +102,37 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 	case key.Matches(msg, m.keys.Help):
 		m.showFullHelp = !m.showFullHelp
+		return m, nil
 	case key.Matches(msg, m.keys.NextTab):
 		m.active = (m.active + 1) % len(m.tabs)
+		return m, nil
 	case key.Matches(msg, m.keys.PrevTab):
 		m.active = (m.active - 1 + len(m.tabs)) % len(m.tabs)
+		return m, nil
 	case key.Matches(msg, m.keys.Refresh):
-		return m, m.tabs[m.active].refresh()
+		return m, m.fetchStatus()
 	}
-	return m, nil
+
+	// Not a global key: the active tab handles it.
+	tabs := make([]tab, len(m.tabs))
+	copy(tabs, m.tabs)
+	t, cmd := tabs[m.active].update(msg)
+	tabs[m.active] = t
+	m.tabs = tabs
+	return m, cmd
+}
+
+// fetchStatus runs `tailscale status` in the background; the result arrives as a statusMsg.
+func (m Model) fetchStatus() tea.Cmd {
+	client := m.client
+	return func() tea.Msg {
+		s, err := client.Status(context.Background())
+		return statusMsg{status: s, err: err}
+	}
+}
+
+func pollAfter() tea.Cmd {
+	return tea.Tick(pollInterval, func(t time.Time) tea.Msg { return pollMsg(t) })
 }
 
 // View renders the whole screen: title, tab bar, body box, and footer.
@@ -96,7 +152,7 @@ func (m Model) View() string {
 		"",
 		m.tabBarView(),
 		"",
-		styles.Box.Render(m.tabs[m.active].view(bodyWidth)),
+		styles.Box.Render(m.tabs[m.active].view(bodyWidth, m.snap)),
 		"",
 		m.footerView(),
 	)
@@ -118,5 +174,23 @@ func (m Model) tabBarView() string {
 
 func (m Model) footerView() string {
 	m.help.ShowAll = m.showFullHelp
-	return m.help.View(m.keys)
+	return m.help.View(helpKeys{global: m.keys, extra: m.tabs[m.active].help()})
+}
+
+// helpKeys merges the global bindings with the active tab's bindings.
+type helpKeys struct {
+	global keyMap
+	extra  []key.Binding
+}
+
+func (h helpKeys) ShortHelp() []key.Binding {
+	return append(h.global.ShortHelp(), h.extra...)
+}
+
+func (h helpKeys) FullHelp() [][]key.Binding {
+	groups := h.global.FullHelp()
+	if len(h.extra) > 0 {
+		groups = append(groups, h.extra)
+	}
+	return groups
 }

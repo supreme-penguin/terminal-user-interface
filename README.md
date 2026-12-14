@@ -27,7 +27,10 @@ internal/tailscale/          CLI wrapper (no UI imports): runner, client, types,
 internal/ui/
   model.go                   root Model: tabs, global keys, View
   tab.go                     the tab interface
-  dashboard.go               Dashboard tab: polled status summary
+  dashboard.go               Dashboard tab: status summary
+  peers.go                   Peers tab: table, detail pane, ping
+  exitnodes.go               Exit nodes tab: machines offering exit
+  diagnostics.go             Diagnostics tab: netcheck, DNS status
   keys.go                    keybindings (also feed the help footer)
   styles.go                  palette and Lip Gloss styles
 ```
@@ -36,6 +39,7 @@ internal/ui/
 
 - Alt-screen, so the terminal is restored on exit.
 - `tab` / `shift+tab` switch tabs; `r` refreshes; `?` toggles the full help; `q` or `ctrl+c` quits.
+- Peers: `p` pings the selected peer. Diagnostics: `n` runs netcheck, `d` reads DNS status.
 - Errors show the failure kind and a hint for the next step.
 - Layout is re-centred on every `WindowSizeMsg`, so resizing works.
 - Colors adapt to light and dark terminals.

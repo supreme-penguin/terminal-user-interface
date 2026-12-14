@@ -29,16 +29,17 @@ Logs go to `$XDG_CACHE_HOME/terminal-user-interface/app.log` (usually `~/.cache/
 The app is a Bubble Tea program that is a Tailscale client. It has two layers with a hard boundary between them:
 
 - **`internal/tailscale/`** wraps the `tailscale` CLI and imports nothing from the UI. `Runner` executes commands (`ExecRunner` for the real binary, `FakeRunner` for tests). `Client` returns typed results and gives every call a deadline, because a stopped `tailscaled` hangs rather than failing. `Classify` turns failures into `*Error` values with a `Kind` and a `Hint`. Shell out to the CLI; do not talk to the daemon socket directly.
-- **`internal/ui/`** is the Elm loop. `main.go` builds the program with `ui.New(tailscale.NewClient())`. `Model` (in `model.go`) owns the top-level tabs and the global keys. Each tab implements the `tab` interface in `tab.go` (`title`, `init`, `refresh`, `update`, `view`). Non-key messages are sent to every tab, and each tab ignores messages it does not own. Polling is a `tea.Tick` per tab; the dashboard polls `status --json` every 3 s.
+- **`internal/ui/`** is the Elm loop. `main.go` builds the program with `ui.New(tailscale.NewClient())`. `Model` (in `model.go`) owns the single status poll (`status --json` every 3 s), the top-level tabs, and the global keys. It passes each poll result to every tab as a `statusMsg`, and renders tabs with a shared `snapshot`. Each tab implements the `tab` interface in `tab.go` (`title`, `update`, `view`, `help`). Non-key messages go to every tab, and each tab ignores messages it does not own. Key messages that are not global go to the active tab only. On-demand work (ping, netcheck, DNS status) is a `tea.Cmd` that returns its own message type to the tab that asked.
 - **`internal/ui/keys.go`** is the single source of truth for keybindings. The footer and `?` help come from `keyMap`, so new keys must be added there.
 - **`internal/ui/styles.go`** holds the palette and Lip Gloss styles. Views reference `styles.X`; do not hard-code colors in views.
 
 Things that are easy to break:
 
-- Messages from async commands (`statusMsg`, `pollMsg`) must be routed through `Update` to the tabs; a command that returns a message nobody handles fails silently.
+- A command that returns a message no tab handles fails silently. Tab-owned messages (`pingMsg`, `netcheckMsg`, `dnsMsg`) must be matched in the owning tab's `update`.
+- Tab-specific keys go in `keyMap` in `keys.go` and are listed by the tab's `help()`, so the footer shows only the keys that work on the current tab.
 - Keys are global until there are text inputs; once a screen has a text field, `q` must stop quitting while that field has focus.
 
-`README.md` has the step-by-step for adding a tab.
+`README.md` has the step-by-step for adding a tab. Peers and exit nodes are sorted by host name, so the table cursor starts on the first name alphabetically, not on the first peer the CLI printed.
 
 ## CHECKLIST.md
 

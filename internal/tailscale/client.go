@@ -20,12 +20,18 @@ func NewClient() *Client {
 	return &Client{Runner: ExecRunner{}, Timeout: DefaultTimeout}
 }
 
-// Run executes args and returns stdout. Failures are *Error values.
+// Run executes args with the client's timeout and returns stdout.
+// Failures are *Error values.
 func (c *Client) Run(ctx context.Context, args ...string) ([]byte, error) {
 	timeout := c.Timeout
 	if timeout == 0 {
 		timeout = DefaultTimeout
 	}
+	return c.RunTimeout(ctx, timeout, args...)
+}
+
+// RunTimeout is Run with an explicit deadline, for slow commands such as netcheck.
+func (c *Client) RunTimeout(ctx context.Context, timeout time.Duration, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 

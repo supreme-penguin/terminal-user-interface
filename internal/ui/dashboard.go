@@ -1,96 +1,45 @@
 package ui
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
+	"github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
 
 	"terminal-user-interface/internal/tailscale"
 )
 
-// pollInterval is how often the dashboard refreshes its status.
-const pollInterval = 3 * time.Second
-
-type pollMsg time.Time
-
-type statusMsg struct {
-	status tailscale.Status
-	err    error
-}
-
 // dashboard shows the local node's connection state and tailnet summary.
-type dashboard struct {
-	client  *tailscale.Client
-	loaded  bool // true after the first fetch completes (success or failure)
-	status  tailscale.Status
-	err     error
-	updated time.Time
-}
+// It has no state of its own: it renders the shared snapshot.
+type dashboard struct{}
 
-func newDashboard(client *tailscale.Client) dashboard {
-	return dashboard{client: client}
-}
+func newDashboard() dashboard { return dashboard{} }
 
 func (d dashboard) title() string { return "Dashboard" }
 
-func (d dashboard) init() tea.Cmd {
-	return tea.Batch(d.fetch(), pollAfter())
-}
+func (d dashboard) update(msg tea.Msg) (tab, tea.Cmd) { return d, nil }
 
-func (d dashboard) refresh() tea.Cmd { return d.fetch() }
+func (d dashboard) help() []key.Binding { return nil }
 
-func (d dashboard) update(msg tea.Msg) (tab, tea.Cmd) {
-	switch msg := msg.(type) {
-	case pollMsg:
-		return d, tea.Batch(d.fetch(), pollAfter())
-	case statusMsg:
-		d.loaded = true
-		d.err = msg.err
-		if msg.err == nil {
-			d.status = msg.status
-			d.updated = time.Now()
-		}
-	}
-	return d, nil
-}
-
-// fetch runs status in the background; the result arrives as a statusMsg.
-func (d dashboard) fetch() tea.Cmd {
-	client := d.client
-	return func() tea.Msg {
-		s, err := client.Status(context.Background())
-		return statusMsg{status: s, err: err}
-	}
-}
-
-func pollAfter() tea.Cmd {
-	return tea.Tick(pollInterval, func(t time.Time) tea.Msg { return pollMsg(t) })
-}
-
-func (d dashboard) view(width int) string {
-	var b strings.Builder
-
-	if !d.loaded {
+func (d dashboard) view(_ int, snap snapshot) string {
+	if !snap.loaded {
 		return styles.Subtitle.Render("Connecting to tailscaled…")
 	}
 
-	if d.err != nil {
-		b.WriteString(errorText(d.err))
-		if !d.updated.IsZero() {
-			b.WriteString("\n\n")
-			b.WriteString(styles.Subtitle.Render("Showing last known state from " + d.updated.Format("15:04:05")))
-			b.WriteString("\n")
-		} else {
+	var b strings.Builder
+	if snap.err != nil {
+		b.WriteString(errorText(snap.err))
+		if snap.updated.IsZero() {
 			return b.String()
 		}
 		b.WriteString("\n")
+		b.WriteString(styles.Subtitle.Render("Showing last known state from " + snap.updated.Format("15:04:05")))
+		b.WriteString("\n\n")
 	}
 
-	s := d.status
+	s := snap.status
 	online := 0
 	for _, p := range s.Peer {
 		if p.Online {
