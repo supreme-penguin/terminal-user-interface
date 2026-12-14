@@ -85,7 +85,7 @@ func (p prefsTab) title() string {
 func (p prefsTab) pending() int { return len(p.staged) }
 
 func (p prefsTab) help() []key.Binding {
-	return []key.Binding{p.keys.Move, p.keys.Edit, p.keys.Apply, p.keys.Discard, p.keys.Connect, p.keys.Disconnect, p.keys.Logout}
+	return []key.Binding{p.keys.Edit, p.keys.Apply, p.keys.Discard, p.keys.Connect, p.keys.Disconnect, p.keys.Logout, p.keys.Move}
 }
 
 func (p prefsTab) capturing() bool { return p.editing }
@@ -344,7 +344,13 @@ func (p prefsTab) review() (tab, tea.Cmd) {
 }
 
 func (p prefsTab) applyCmd(changes []tailscale.Change, risk string) tea.Cmd {
-	client := p.client
+	return applyChanges(p.client, changes, risk)
+}
+
+// applyChanges sends preference changes to the CLI. Any tab may use it: the
+// result is an actionMsg, and the Preferences tab reports it and handles the
+// risk prompt. The caller must have asked the user first.
+func applyChanges(client *tailscale.Client, changes []tailscale.Change, risk string) tea.Cmd {
 	return func() tea.Msg {
 		err := client.Set(context.Background(), changes, risk)
 		return actionMsg{op: "apply", err: err, changes: changes, risk: risk}
@@ -388,7 +394,9 @@ func (p prefsTab) onAction(msg actionMsg) (tab, tea.Cmd) {
 	p.result = ""
 	done := map[string]string{"up": "Connected.", "down": "Disconnected.", "logout": "Logged out."}[msg.op]
 	if msg.op == "apply" {
-		p.staged = map[string]string{}
+		for _, c := range msg.changes { // other staged changes stay
+			p.stage(c.Flag, prefValues(p.prefs)[c.Flag])
+		}
 		done = "Applied " + plural(len(msg.changes), "change") + "."
 	}
 	return p, tea.Batch(notify(done), refreshAll)

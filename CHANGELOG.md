@@ -6,6 +6,25 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [v0.12.0] - 2026-12-14
+
+Find things faster: action search, file browser, and a better Peers view.
+
+### Added
+- Action search: `ctrl+p` (or `:` outside text fields) lists every tab, action, and read-only command. Choosing one does exactly what its key does, including the confirmation.
+- File browser: `b` in Files picks files to send (`space` marks several) or the receive folder; `b` in Drive picks the folder to share. Typing filters, `←` goes to the parent folder.
+- Peers: `/` filters by name, address, or OS.
+- Exit nodes: `enter` starts or stops using the selected node, after confirmation. It warns when the node is offline.
+- Files: `←`/`→` step through the peers, with a "1 of 3" count.
+
+### Changed
+- Peers shows the details beside the table in wide windows and below it in narrow ones. Ping results and the port prompt come first in the details.
+
+### Fixed
+- File paths with spaces work, quoted (`"my photo.jpg"`) or escaped (`my\ photo.jpg`). Folders with spaces can be shared in Drive.
+- The selected peer, and the peer that files go to, stay the same when machines join or leave. Before, a status update could move the choice to a different machine.
+- Applying a preference from one tab keeps other staged changes.
+
 ## [v0.11.0] - 2026-12-14
 
 Shared pieces: status bar, toasts, scrolling, and real dialogs.

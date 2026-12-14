@@ -63,3 +63,11 @@ Divides available workspace into two (or recursively nested) resizable regions�
 2. **Mouse drag beyond bounds**: Clamps `Ratio` to honor `MinSizeA` and `MinSizeB`.
 3. **Nested split panes**: A horizontal `Split Pane` containing a vertical `Split Pane` propagates `SetSize` accurately with zero 1-cell drift.
 4. **Collapsible restoration**: Uncollapsing a pane restores its previous `Ratio`.
+
+## Implementation Decisions (as built)
+These win where they differ from the draft above. Code: `split` in `internal/ui/layout.go`, used by Peers and Commands.
+
+1. `newSplit(width, height, leftW, minRight)` puts two panes side by side with a ` │ ` divider when the second gets at least `minRight` columns (34). Otherwise they stack with a `─` rule between them.
+2. Peers gives the table three fifths of the width. Stacked, the details get up to 8 rows and the table gets the rest. Commands gives the list 21 columns.
+3. Each pane is drawn to its exact size with `fit`: long lines wrap, extra lines are cut.
+4. There is no resizing by key or mouse, and no pane focus: one pane takes keys, the other only shows its details.

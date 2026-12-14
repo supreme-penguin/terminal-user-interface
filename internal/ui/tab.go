@@ -55,6 +55,12 @@ type pender interface {
 	pending() int
 }
 
+// typingHelper is implemented by tabs that list their own footer keys while
+// capturing, when the keys differ from those of a plain text field.
+type typingHelper interface {
+	typingHelp() []key.Binding // nil for a plain text field
+}
+
 // newTable builds a bubbles table with the app's palette. Cells must be plain
 // text: the table cuts them without understanding ANSI codes, so a styled
 // cell loses its text on a color terminal.

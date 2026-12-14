@@ -62,7 +62,7 @@ func newServe(client *tailscale.Client, keys keyMap) serveTab {
 func (s serveTab) title() string { return "Serve" }
 
 func (s serveTab) help() []key.Binding {
-	return []key.Binding{s.keys.Move, s.keys.Edit, s.keys.Serve, s.keys.Funnel, s.keys.Cert, s.keys.Reset}
+	return []key.Binding{s.keys.Edit, s.keys.Serve, s.keys.Funnel, s.keys.Cert, s.keys.Reset, s.keys.Move}
 }
 
 func (s serveTab) capturing() bool { return s.typing }

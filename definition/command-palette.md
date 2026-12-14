@@ -73,3 +73,14 @@ Provides instant "power-user speed and beginner discoverability" via a centered,
 2. **Disabled / unavailable commands**: Either hidden when inapplicable or shown dimmed (`Disabled`) and non-executable.
 3. **Scrollable results**: Long command lists scroll smoothly keeping `Cursor` inside the visible slice.
 4. **Immediate cleanup**: Executing a command pops the palette scope *before* executing the command's side effect, so focus transitions triggered by the command work cleanly.
+
+## Implementation Decisions (as built)
+These win where they differ from the draft above. Code: `internal/ui/palette.go`. This is separate from the Commands tab, which shows command output.
+
+1. `ctrl+p` opens it from anywhere; `:` opens it when no text field has focus. It does not open over a confirmation.
+2. Contents, in order: "Go to <tab>", then "<Tab>: <action>" for every single-key action, "Run <command>" for the read-only commands, then "App:" actions (refresh, help, quit). The actions come from each tab's `help()`, so a new keybinding appears without extra work.
+3. `enter`, `esc`, arrow, and paging bindings are left out, because what they do depends on the selection.
+4. Choosing an item opens its tab and sends the same key press the user would have typed. Confirmations are therefore never skipped.
+5. Actions of a tab with an open text field are left out, because the key would be typed into the field.
+6. Every typed word must appear in the label, in any order. Only `↑`/`↓` move, since letters are typed. The shortcut is shown on the right, so the palette also teaches the keys.
+7. The box is 60 columns wide with 10 rows and does not change size while typing.

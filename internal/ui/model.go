@@ -34,7 +34,8 @@ type Model struct {
 	snap          snapshot
 	tabs          []tab
 	active        int
-	modal         *modal // non-nil while a confirmation is open
+	modal         *modal   // non-nil while a confirmation is open
+	palette       *palette // non-nil while the action search is open
 	keys          keyMap
 	help          help.Model
 	showFullHelp  bool
@@ -50,7 +51,7 @@ func New(client *tailscale.Client) Model {
 		tabs: []tab{
 			newDashboard(),
 			newPeers(client, keys),
-			newExitNodes(),
+			newExitNodes(client, keys),
 			newDiagnostics(client, keys),
 			newPrefs(client, keys),
 			newFiles(client, keys),
@@ -102,7 +103,7 @@ func (m Model) route(msg tea.Msg) (Model, tea.Cmd) {
 		return m.handleKey(msg)
 
 	case tea.MouseMsg:
-		if m.modal != nil {
+		if m.modal != nil || m.palette != nil {
 			return m, nil
 		}
 		return m.toActive(msg)
@@ -172,6 +173,20 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	// ctrl+c always quits.
 	if msg.String() == "ctrl+c" {
 		return m, tea.Quit
+	}
+
+	if m.palette != nil {
+		var chosen *paletteItem
+		m.palette, chosen = m.palette.handleKey(msg, m.keys)
+		if chosen != nil {
+			return m.choose(*chosen)
+		}
+		return m, nil
+	}
+	// ctrl+p works everywhere; ":" is typed when a text field has focus.
+	if key.Matches(msg, m.keys.Palette) && (msg.Type != tea.KeyRunes || !m.tabs[m.active].capturing()) {
+		m.palette = newPalette(m.paletteItems())
+		return m, nil
 	}
 
 	// tab and shift+tab switch tabs even while a text field has focus, so
@@ -298,8 +313,13 @@ func (m Model) View() string {
 		fitWidth(m.footerView(), m.width),
 	)
 
+	dialog := ""
 	if m.modal != nil {
-		dialog := m.modal.view(m.width-4, m.height-2)
+		dialog = m.modal.view(m.width-4, m.height-2)
+	} else if m.palette != nil {
+		dialog = m.palette.view(m.width-4, m.height-2)
+	}
+	if dialog != "" {
 		screen = overlay(dim(screen), dialog,
 			(m.width-lipgloss.Width(dialog))/2, (m.height-lipgloss.Height(dialog))/2)
 	}
@@ -371,11 +391,12 @@ func (m Model) tabBarView() string {
 
 func (m Model) footerView() string {
 	m.help.ShowAll = m.showFullHelp
-	return m.help.View(helpKeys{
-		global: m.keys,
-		extra:  m.tabs[m.active].help(),
-		typing: m.tabs[m.active].capturing(),
-	})
+	active := m.tabs[m.active]
+	h := helpKeys{global: m.keys, extra: active.help(), typing: active.capturing()}
+	if t, ok := active.(typingHelper); ok {
+		h.typingKeys = t.typingHelp()
+	}
+	return m.help.View(h)
 }
 
 // helpKeys merges the global bindings with the active tab's bindings. While
@@ -384,16 +405,21 @@ type helpKeys struct {
 	global keyMap
 	extra  []key.Binding
 	typing bool
+
+	typingKeys []key.Binding // replaces the keys of a plain text field
 }
 
 // ShortHelp puts the tab's own keys before the less urgent global ones,
 // because a narrow window cuts the end of the line.
 func (h helpKeys) ShortHelp() []key.Binding {
 	k := h.global
+	if h.typing && h.typingKeys != nil {
+		return append(append([]key.Binding{}, h.typingKeys...), k.Tabs)
+	}
 	if h.typing {
 		return []key.Binding{k.Accept, k.Leave, k.Tabs}
 	}
-	out := []key.Binding{k.Tabs, k.Help}
+	out := []key.Binding{k.Tabs, k.Help, k.Palette}
 	out = append(out, h.extra...)
 	return append(out, k.Refresh, k.Quit)
 }

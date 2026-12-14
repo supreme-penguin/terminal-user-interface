@@ -41,9 +41,14 @@ type peersTab struct {
 	client  *tailscale.Client
 	keys    keyMap
 	table   table.Model
-	peers   []tailscale.Peer // same order as the table rows; self excluded
+	all     []tailscale.Peer // every machine but this one, sorted by name
+	peers   []tailscale.Peer // those matching the filter, in table row order
 	pings   map[string]pingRecord
 	pinging string // peer ID currently being pinged, or ""
+
+	width, height int
+	filter        textinput.Model
+	filtering     bool
 
 	port      textinput.Model // port prompt for `c`
 	prompting bool
@@ -59,6 +64,9 @@ var peerColumns = []table.Column{
 }
 
 func newPeers(client *tailscale.Client, keys keyMap) peersTab {
+	filter := newInput()
+	filter.Placeholder = "press / to filter by name, address, or OS"
+	filter.CharLimit = 40
 	port := newInput()
 	port.Placeholder = "port"
 	port.CharLimit = 5
@@ -68,6 +76,7 @@ func newPeers(client *tailscale.Client, keys keyMap) peersTab {
 		keys:   keys,
 		table:  newTable(peerColumns, 10),
 		pings:  map[string]pingRecord{},
+		filter: filter,
 		port:   port,
 	}
 }
@@ -75,10 +84,10 @@ func newPeers(client *tailscale.Client, keys keyMap) peersTab {
 func (p peersTab) title() string { return "Peers" }
 
 func (p peersTab) help() []key.Binding {
-	return []key.Binding{p.keys.Move, p.keys.Ping, p.keys.SSH, p.keys.NC}
+	return []key.Binding{p.keys.Ping, p.keys.SSH, p.keys.NC, p.keys.Filter, p.keys.Move}
 }
 
-func (p peersTab) capturing() bool { return p.prompting }
+func (p peersTab) capturing() bool { return p.prompting || p.filtering }
 
 func (p peersTab) update(msg tea.Msg) (tab, tea.Cmd) {
 	switch msg := msg.(type) {
@@ -115,7 +124,18 @@ func (p peersTab) update(msg tea.Msg) (tab, tea.Cmd) {
 		if p.prompting {
 			return p.onPortKey(msg)
 		}
+		if p.filtering {
+			return p.onFilterKey(msg)
+		}
 		switch {
+		case key.Matches(msg, p.keys.Filter):
+			p.filtering = true
+			p.filter.Focus()
+			return p, nil
+		case msg.Type == tea.KeyEsc && p.filter.Value() != "":
+			p.filter.SetValue("")
+			p.showPeers()
+			return p, nil
 		case key.Matches(msg, p.keys.Ping):
 			return p.startPing()
 		case key.Matches(msg, p.keys.SSH):
@@ -143,7 +163,28 @@ func (p *peersTab) setPeers(s tailscale.Status) {
 	for _, peer := range s.Machines() {
 		peers = append(peers, peer)
 	}
-	sort.Slice(peers, func(i, j int) bool { return peers[i].HostName < peers[j].HostName })
+	sort.Slice(peers, func(i, j int) bool {
+		if peers[i].HostName != peers[j].HostName {
+			return peers[i].HostName < peers[j].HostName
+		}
+		return peers[i].ID < peers[j].ID // equal names must not swap between polls
+	})
+	p.all = peers
+	p.showPeers()
+}
+
+// showPeers fills the table with the peers that match the filter. The same
+// machine stays selected, so a poll never moves the target of an action.
+func (p *peersTab) showPeers() {
+	current, had := p.selected()
+	q := strings.ToLower(strings.TrimSpace(p.filter.Value()))
+	var peers []tailscale.Peer
+	for _, peer := range p.all {
+		text := strings.Join(append([]string{peer.HostName, peer.DNSName, peer.OS}, peer.TailscaleIPs...), " ")
+		if strings.Contains(strings.ToLower(text), q) {
+			peers = append(peers, peer)
+		}
+	}
 	p.peers = peers
 
 	rows := make([]table.Row, 0, len(peers))
@@ -157,6 +198,26 @@ func (p *peersTab) setPeers(s tailscale.Status) {
 		})
 	}
 	setTableRows(&p.table, rows)
+	for i, peer := range peers {
+		if had && peer.ID == current.ID {
+			p.table.SetCursor(i)
+		}
+	}
+}
+
+// onFilterKey edits the filter. enter and esc both stop typing and keep the
+// text; a second esc clears it.
+func (p peersTab) onFilterKey(msg tea.KeyMsg) (tab, tea.Cmd) {
+	switch msg.Type {
+	case tea.KeyEnter, tea.KeyEsc:
+		p.filtering = false
+		p.filter.Blur()
+		return p, nil
+	}
+	var cmd tea.Cmd
+	p.filter, cmd = p.filter.Update(msg)
+	p.showPeers()
+	return p, cmd
 }
 
 func (p peersTab) selected() (tailscale.Peer, bool) {
@@ -251,42 +312,43 @@ func (p peersTab) view(snap snapshot) string {
 	if !snap.loaded {
 		return styles.Subtitle.Render("Loading peers…")
 	}
-	if snap.err != nil && len(p.peers) == 0 {
+	if snap.err != nil && len(p.all) == 0 {
 		return errorText(snap.err)
 	}
-	if len(p.peers) == 0 {
+	if len(p.all) == 0 {
 		return styles.Subtitle.Render("No other machines on this tailnet yet.")
 	}
 
-	var b strings.Builder
-	b.WriteString(p.table.View())
-	b.WriteString("\n\n")
+	head := styles.Label.Render("Filter  ") + p.filter.View()
+	if p.filter.Value() != "" {
+		head += styles.Subtitle.Render(fmt.Sprintf("  %d of %d", len(p.peers), len(p.all)))
+	}
+	panes := p.panes()
+	return fit(head, p.width, peerHeadRows) + "\n" + panes.render(p.table.View(), p.detailView())
+}
 
+// detailView is the second pane. Whatever the user just asked for comes
+// first, so a short window does not hide it.
+func (p peersTab) detailView() string {
 	peer, ok := p.selected()
 	if !ok {
-		return b.String()
+		return styles.Subtitle.Render("No machine matches the filter. esc clears it.")
 	}
-	b.WriteString(detailText(peer))
+	label := func(s string) string { return styles.Label.Render(fmt.Sprintf("%-12s", s)) }
+
+	lines := []string{styles.Selected.Render(peer.HostName)}
 	if p.prompting {
-		b.WriteString(styles.Label.Render(fmt.Sprintf("%-14s", "Port")))
-		b.WriteString(p.port.View())
-		b.WriteString(styles.Subtitle.Render("  enter to connect, esc to cancel"))
-		b.WriteString("\n")
-	}
-	if res, ok := p.pings[peer.ID]; ok {
-		b.WriteString(styles.Label.Render(fmt.Sprintf("%-14s", "Last ping")))
-		b.WriteString(styles.Value.Render(res.text))
-		b.WriteString(styles.Subtitle.Render("  (" + ago(res.at) + ")"))
-		b.WriteString("\n")
+		lines = append(lines, label("Port")+p.port.View()+styles.Subtitle.Render("enter connects"))
 	}
 	if p.pinging == peer.ID {
-		b.WriteString(styles.Subtitle.Render("pinging…"))
-		b.WriteString("\n")
+		lines = append(lines, label("Ping")+styles.Subtitle.Render("waiting for replies…"))
+	} else if res, ok := p.pings[peer.ID]; ok {
+		lines = append(lines, label("Ping")+styles.Value.Render(res.text)+styles.Subtitle.Render(" ("+ago(res.at)+")"))
 	}
 	if p.remote != "" {
-		b.WriteString(styles.Subtitle.Render(p.remote))
+		lines = append(lines, styles.Warn.Render(p.remote))
 	}
-	return strings.TrimRight(b.String(), "\n")
+	return strings.Join(lines, "\n") + "\n" + detailText(peer)
 }
 
 // detailText shows the selected peer's fields as label/value rows.
@@ -301,7 +363,7 @@ func detailText(peer tailscale.Peer) string {
 	}
 	var b strings.Builder
 	for _, r := range rows {
-		b.WriteString(styles.Label.Render(fmt.Sprintf("%-14s", r[0])))
+		b.WriteString(styles.Label.Render(fmt.Sprintf("%-12s", r[0])))
 		b.WriteString(styles.Value.Render(r[1]))
 		b.WriteString("\n")
 	}
@@ -374,7 +436,23 @@ func dateOrDash(t time.Time) string {
 	return t.Format("2006-01-02")
 }
 
+// peerHeadRows is the space above the panes: the filter row and a blank row.
+const peerHeadRows = 2
+
+func (p peersTab) panes() split {
+	height := p.height - peerHeadRows
+	s := newSplit(p.width, height, p.width*3/5, 34)
+	if s.stacked {
+		// The details need up to 8 rows; a long peer list gets the rest.
+		s.rightH = min(8, height/2)
+		s.leftH = height - s.rightH - 1
+	}
+	return s
+}
+
 func (p peersTab) resize(width, height int) tab {
-	resizeTable(&p.table, peerColumns, width, height-9, 40) // 9: the detail rows below
+	p.width, p.height = width, height
+	s := p.panes()
+	resizeTable(&p.table, peerColumns, s.leftW, s.leftH, 40)
 	return p
 }

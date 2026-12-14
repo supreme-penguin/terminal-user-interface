@@ -33,7 +33,7 @@ The app is a Bubble Tea program that is a Tailscale client. It has two layers wi
 - **`internal/ui/keys.go`** is the single source of truth for keybindings. The footer and `?` help come from `keyMap`, so new keys must be added there.
 - **`internal/ui/styles.go`** holds the palette and Lip Gloss styles. Views reference `styles.X`; do not hard-code colors in views.
 
-- **Shared pieces** in `internal/ui`: `layout.go` (`fit`, `overlay`, `split`, `fitColumns`), `scroll.go` (`scrollArea`), `toast.go` (`notify`, `notifyError`), `statusbar.go`. Use these before writing new layout code. Report the outcome of background work with a toast, so it is seen from any tab.
+- **Shared pieces** in `internal/ui`: `layout.go` (`fit`, `overlay`, `split`, `fitColumns`), `scroll.go` (`scrollArea`), `toast.go` (`notify`, `notifyError`), `statusbar.go`, `picker.go` (file browser). Use these before writing new layout code. Report the outcome of background work with a toast, so it is seen from any tab.
 
 Things that are easy to break:
 
@@ -50,6 +50,8 @@ Things that are easy to break:
 Transfers: `file cp` is run with `--update-interval=0`, so the UI shows a spinner and the outcome, not a progress bar. Progress needs the CLI's stderr progress format captured from a real transfer first.
 Interactive commands (`ssh`, `nc`) run through `tea.ExecProcess`, which releases the terminal; their inputs are checked by `ValidTarget`/`ValidPort` first, because a value starting with `-` would be read as a flag.
 The Commands tab runs only `tailscale.ReadOnlyCommands`; `palette_test.go` fails if a state-changing verb is added. Keep it that way: writes belong in a tab with confirmations.
+The `ctrl+p` palette (`palette.go`) is different: it offers every action by replaying the tab's own key, built from `help()`. Never call a client method from it, or the confirmation is skipped.
+Lists that a poll refreshes must keep the same item selected (see `showPeers`, `setHosts`), so an action never hits a different machine than the one the user picked.
 Text fields are built with `newInput()` (static cursor), not `textinput.New()`; the blinking cursor's timer slowed the UI tests by seconds.
 Public or destructive actions (funnel, reset, cert, unshare, remove) must name the exact URL or path in their confirmation.
 Tests that send commands must not run the polling tick (`tea.Tick` sleeps); drive `Update` directly, as `prefs_test.go` does.

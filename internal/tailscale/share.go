@@ -131,7 +131,8 @@ func (c *Client) DriveShare(ctx context.Context, name, dir string) error {
 	if !ValidShareName(name) {
 		return errInvalidArg("share name " + name)
 	}
-	if !ValidTarget(dir) {
+	// A folder may contain spaces; only a leading dash is unsafe.
+	if dir == "" || strings.HasPrefix(dir, "-") {
 		return errInvalidArg("path " + dir)
 	}
 	_, err := c.RunTimeout(ctx, 30*time.Second, "drive", "share", strings.TrimSpace(name), dir)

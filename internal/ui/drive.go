@@ -33,10 +33,13 @@ type driveTab struct {
 
 	listing scrollArea
 
-	name   textinput.Model
-	path   textinput.Model
-	focus  int  // 0 = name, 1 = path
-	typing bool // a field has focus and takes typed keys
+	width, height int
+
+	name    textinput.Model
+	path    textinput.Model
+	focus   int     // 0 = name, 1 = path
+	browser *picker // non-nil while choosing the folder
+	typing  bool    // a field has focus and takes typed keys
 }
 
 func newDrive(client *tailscale.Client, keys keyMap) driveTab {
@@ -55,10 +58,17 @@ func newDrive(client *tailscale.Client, keys keyMap) driveTab {
 func (d driveTab) title() string { return "Drive" }
 
 func (d driveTab) help() []key.Binding {
-	return []key.Binding{d.keys.Move, d.keys.Edit, d.keys.Share, d.keys.Unshare, d.keys.Reload}
+	return []key.Binding{d.keys.Edit, d.keys.Share, d.keys.Browse, d.keys.Unshare, d.keys.Reload, d.keys.Move}
 }
 
-func (d driveTab) capturing() bool { return d.typing }
+func (d driveTab) capturing() bool { return d.typing || d.browser != nil }
+
+func (d driveTab) typingHelp() []key.Binding {
+	if d.browser != nil {
+		return d.browser.help(d.keys)
+	}
+	return nil
+}
 
 func (d driveTab) update(msg tea.Msg) (tab, tea.Cmd) {
 	switch msg := msg.(type) {
@@ -106,6 +116,15 @@ func (d driveTab) update(msg tea.Msg) (tab, tea.Cmd) {
 		return d, nil
 
 	case tea.KeyMsg:
+		if d.browser != nil {
+			var paths []string
+			d.browser, paths = d.browser.handleKey(msg)
+			if len(paths) > 0 {
+				d.path.SetValue(paths[0])
+				d.result = ""
+			}
+			return d, nil
+		}
 		if d.typing {
 			return d.onTypingKey(msg)
 		}
@@ -147,6 +166,13 @@ func (d driveTab) onKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 			d.path.Focus()
 			d.path.CursorEnd()
 		}
+	case key.Matches(msg, d.keys.Browse):
+		start := expandHome(strings.TrimSpace(d.path.Value()))
+		if start == "" {
+			start, _ = os.UserHomeDir()
+		}
+		d.focus = 1
+		d.browser = newPicker(start, true)
 	case key.Matches(msg, d.keys.Reload):
 		return d, d.fetch()
 	case key.Matches(msg, d.keys.Share):
@@ -226,6 +252,10 @@ func (d driveTab) view(_ snapshot) string {
 		return styles.Subtitle.Render("Loading shares…")
 	}
 
+	if d.browser != nil {
+		return d.browser.view(d.width, d.height)
+	}
+
 	var b strings.Builder
 	b.WriteString(d.listing.view())
 	b.WriteString("\n\n")
@@ -244,12 +274,13 @@ func (d driveTab) view(_ snapshot) string {
 	if d.result != "" {
 		b.WriteString(styles.Value.Render(d.result))
 	} else {
-		b.WriteString(styles.Subtitle.Render("s shares the folder · U stops sharing the name above · l reloads the list."))
+		b.WriteString(styles.Subtitle.Render("b browses for a folder · s shares it · U stops sharing the name above · l reloads the list."))
 	}
 	return strings.TrimRight(b.String(), "\n")
 }
 
 func (d driveTab) resize(width, height int) tab {
+	d.width, d.height = width, height
 	d.listing.setSize(width, height-shareFormRows)
 	d.path.Width = max(min(width-14, 60), 8)
 	return d

@@ -39,6 +39,10 @@ func TestEveryTabFitsTheWindow(t *testing.T) {
 			m.active = i
 			checkFills(t, m.tabs[i].title(), m, size[0], size[1])
 		}
+		open := press(t, m, keyCtrlP)
+		checkFills(t, "palette", open, size[0], size[1])
+		open = press(t, press(t, m, runeKey('6')), runeKey('b'))
+		checkFills(t, "browser", open, size[0], size[1])
 		lines := make([]string, 60)
 		for i := range lines {
 			lines[i] = fmt.Sprintf("a fairly long line about address number %d that is going away", i)

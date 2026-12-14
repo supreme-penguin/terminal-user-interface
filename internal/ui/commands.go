@@ -72,7 +72,7 @@ func newCommands(client *tailscale.Client, keys keyMap) commandsTab {
 func (c commandsTab) title() string { return "Commands" }
 
 func (c commandsTab) help() []key.Binding {
-	return []key.Binding{c.keys.Move, c.keys.Run, c.keys.Filter, c.keys.Page, c.keys.Cancel}
+	return []key.Binding{c.keys.Run, c.keys.Filter, c.keys.Page, c.keys.Cancel, c.keys.Move}
 }
 
 func (c commandsTab) capturing() bool { return c.filtering || c.argFor != nil }
@@ -125,6 +125,18 @@ func (c commandsTab) update(msg tea.Msg) (tab, tea.Cmd) {
 		c.output.top()
 		return c, nil
 
+	case runCommandMsg: // from the action palette
+		if c.busy || c.capturing() {
+			return c, nil
+		}
+		c.filter.SetValue("")
+		for i, cmd := range c.visible() {
+			if cmd.Name == msg.name {
+				c.cursor = i
+			}
+		}
+		return c.start()
+
 	case tea.MouseMsg:
 		c.output.update(msg, c.keys)
 		return c, nil
@@ -167,22 +179,28 @@ func (c commandsTab) onKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 		c.filter.SetValue("")
 		c.cursor = 0
 	case key.Matches(msg, c.keys.Run):
-		if c.busy || c.cursor >= len(list) {
-			return c, nil
-		}
-		c.argErr = ""
-		if list[c.cursor].ArgHint != "" {
-			cmd := list[c.cursor]
-			c.argFor = &cmd
-			c.arg.Placeholder = cmd.ArgHint
-			c.arg.SetValue("")
-			c.arg.Focus()
-			return c, nil
-		}
-		return c.run(list[c.cursor])
+		return c.start()
 	default:
 		c.output.update(msg, c.keys)
 	}
+	return c, nil
+}
+
+// start runs the selected command, asking for its argument first if it has one.
+func (c commandsTab) start() (tab, tea.Cmd) {
+	list := c.visible()
+	if c.busy || c.cursor >= len(list) {
+		return c, nil
+	}
+	c.argErr = ""
+	cmd := list[c.cursor]
+	if cmd.ArgHint == "" {
+		return c.run(cmd)
+	}
+	c.argFor = &cmd
+	c.arg.Placeholder = cmd.ArgHint
+	c.arg.SetValue("")
+	c.arg.Focus()
 	return c, nil
 }
 

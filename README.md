@@ -43,6 +43,8 @@ internal/ui/
   scroll.go                  scrollable text with a scrollbar
   toast.go                   short outcome messages
   statusbar.go               connection state strip
+  palette.go                 ctrl+p action search
+  picker.go                  file and folder browser
   keys.go                    keybindings (also feed the help footer)
   styles.go                  palette and Lip Gloss styles
 ```
@@ -51,11 +53,13 @@ internal/ui/
 
 - Alt-screen, so the terminal is restored on exit.
 - `tab` / `shift+tab` switch tabs (wrapping, and also from inside text fields); `1`–`9` and `0` jump to a tab; `r` refreshes; `?` toggles the full help; `q` or `ctrl+c` quits.
-- Peers: `p` pings the selected peer. Diagnostics: `n` runs netcheck, `d` reads DNS status.
+- `ctrl+p` (or `:`) searches every action in the app.
+- Peers: `/` filters, `p` pings the selected peer. Diagnostics: `n` runs netcheck, `d` reads DNS status.
 - Commands: `/` filters the read-only list, `enter` runs the selected command.
 - Peers: `s` opens an SSH session; `c` connects to a port with `tailscale nc` (both hand the terminal to the CLI until they end).
 - Serve: `s` shares a port on the tailnet, `f` publishes it on the internet, `c` fetches a certificate, `X` resets. Drive: `s` shares a folder, `U` stops sharing, `l` reloads.
-- Files: `enter` picks a peer or edits a path, `s` sends, `g` receives into the folder.
+- Exit nodes: `enter` starts or stops using the selected node.
+- Files: `←`/`→` pick a peer, `b` browses for files or the folder, `enter` edits a path, `s` sends, `g` receives into the folder.
 - Accounts: `enter` switches to the selected account, `R` removes it from this machine (both confirmed).
 - Preferences: `enter` changes a value, `a` reviews and applies staged changes, `esc` discards them. `u` connects, `x` disconnects, `L` logs out, all after confirmation.
 - Destructive dialogs confirm only with `y`; funnel and serve reset ask for a typed word.

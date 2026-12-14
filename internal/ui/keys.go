@@ -14,6 +14,7 @@ type keyMap struct {
 	PrevTabAlt key.Binding
 	Refresh    key.Binding
 	Help       key.Binding
+	Palette    key.Binding // search every action; ":" only outside text fields
 	Quit       key.Binding
 
 	// Tab-specific keys, handled by the tab that shows them in its help.
@@ -58,6 +59,19 @@ type keyMap struct {
 	Send    key.Binding // send the listed files to the chosen peer
 	Receive key.Binding // move inbox files into the receive folder
 
+	Browse key.Binding // choose files or a folder from a list
+	Prev   key.Binding // previous peer
+	Next   key.Binding // next peer
+
+	// File browser: footer entries only, its keys are fixed in picker.go.
+	PickOpen  key.Binding
+	PickMark  key.Binding
+	PickUp    key.Binding
+	PickClose key.Binding
+
+	// Exit nodes tab.
+	UseExit key.Binding // start or stop using the selected exit node
+
 	// Accounts tab.
 	Remove key.Binding // remove the selected account from this machine
 
@@ -90,6 +104,7 @@ func newKeyMap() keyMap {
 		PrevTabAlt: key.NewBinding(key.WithKeys("["), key.WithHelp("[", "prev tab")),
 		Refresh:    key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "refresh")),
 		Help:       key.NewBinding(key.WithKeys("?"), key.WithHelp("?", "help")),
+		Palette:    key.NewBinding(key.WithKeys("ctrl+p", ":"), key.WithHelp("ctrl+p", "all actions")),
 		Quit:       key.NewBinding(key.WithKeys("q", "ctrl+c"), key.WithHelp("q", "quit")),
 
 		Ping:     key.NewBinding(key.WithKeys("p"), key.WithHelp("p", "ping peer")),
@@ -124,7 +139,18 @@ func newKeyMap() keyMap {
 
 		Send:    key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "send files")),
 		Receive: key.NewBinding(key.WithKeys("g"), key.WithHelp("g", "receive files")),
-		Remove:  key.NewBinding(key.WithKeys("R"), key.WithHelp("R", "remove account")),
+		Browse:  key.NewBinding(key.WithKeys("b"), key.WithHelp("b", "browse")),
+		Prev:    key.NewBinding(key.WithKeys("left", "h"), key.WithHelp("←/h", "previous peer")),
+		Next:    key.NewBinding(key.WithKeys("right", "l"), key.WithHelp("→/l", "next peer")),
+
+		PickOpen:  key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "open/choose")),
+		PickMark:  key.NewBinding(key.WithKeys(" "), key.WithHelp("space", "mark file")),
+		PickUp:    key.NewBinding(key.WithKeys("left"), key.WithHelp("←", "parent folder")),
+		PickClose: key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "close")),
+
+		UseExit: key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "use/stop using")),
+
+		Remove: key.NewBinding(key.WithKeys("R"), key.WithHelp("R", "remove account")),
 
 		Serve:   key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "serve port")),
 		Funnel:  key.NewBinding(key.WithKeys("f"), key.WithHelp("f", "funnel port")),
@@ -145,7 +171,7 @@ func newKeyMap() keyMap {
 
 // ShortHelp is the global part of the footer.
 func (k keyMap) ShortHelp() []key.Binding {
-	return []key.Binding{k.Tabs, k.Help, k.Refresh, k.Quit}
+	return []key.Binding{k.Tabs, k.Help, k.Palette, k.Refresh, k.Quit}
 }
 
 // FullHelp is the global part of the expanded "?" help.
@@ -153,7 +179,7 @@ func (k keyMap) FullHelp() [][]key.Binding {
 	return [][]key.Binding{
 		{k.NextTab, k.PrevTab},
 		{k.NextTabAlt, k.PrevTabAlt, k.TabNumber},
-		{k.Refresh},
+		{k.Palette, k.Refresh},
 		{k.Help, k.Quit},
 	}
 }

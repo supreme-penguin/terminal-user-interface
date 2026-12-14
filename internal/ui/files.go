@@ -31,14 +31,17 @@ type filesTab struct {
 	client *tailscale.Client
 	keys   keyMap
 
+	width, height int
+
 	hosts []string // online peers, sorted
 	host  int
 
 	paths textinput.Model
 	dir   textinput.Model
 
-	focus   int  // 0 = peer, 1 = files, 2 = receive folder
-	editing bool // a text field has focus and takes typed keys
+	focus   int     // 0 = peer, 1 = files, 2 = receive folder
+	browser *picker // non-nil while choosing files or the receive folder
+	editing bool    // a text field has focus and takes typed keys
 	busy    bool
 	spin    spinner.Model
 	result  string
@@ -46,7 +49,7 @@ type filesTab struct {
 
 func newFiles(client *tailscale.Client, keys keyMap) filesTab {
 	paths := newInput()
-	paths.Placeholder = "file1.txt photo.jpg"
+	paths.Placeholder = "press b to browse, or enter to type"
 	paths.CharLimit = 0
 
 	home, _ := os.UserHomeDir()
@@ -61,10 +64,17 @@ func newFiles(client *tailscale.Client, keys keyMap) filesTab {
 func (f filesTab) title() string { return "Files" }
 
 func (f filesTab) help() []key.Binding {
-	return []key.Binding{f.keys.Move, f.keys.Edit, f.keys.Send, f.keys.Receive}
+	return []key.Binding{f.keys.Edit, f.keys.Send, f.keys.Browse, f.keys.Receive, f.keys.Move}
 }
 
-func (f filesTab) capturing() bool { return f.editing }
+func (f filesTab) capturing() bool { return f.editing || f.browser != nil }
+
+func (f filesTab) typingHelp() []key.Binding {
+	if f.browser != nil {
+		return f.browser.help(f.keys)
+	}
+	return nil
+}
 
 func (f filesTab) update(msg tea.Msg) (tab, tea.Cmd) {
 	switch msg := msg.(type) {
@@ -94,6 +104,9 @@ func (f filesTab) update(msg tea.Msg) (tab, tea.Cmd) {
 		}
 
 	case tea.KeyMsg:
+		if f.browser != nil {
+			return f.onBrowseKey(msg)
+		}
 		if f.editing {
 			return f.onEditKey(msg)
 		}
@@ -110,9 +123,17 @@ func (f *filesTab) setHosts(s tailscale.Status) {
 		}
 	}
 	sort.Strings(hosts)
-	f.hosts = hosts
-	if f.host >= len(hosts) {
-		f.host = 0
+	// Keep the chosen peer selected when others come and go: files must not
+	// end up going to a different machine than the one the user picked.
+	chosen := ""
+	if f.host < len(f.hosts) {
+		chosen = f.hosts[f.host]
+	}
+	f.hosts, f.host = hosts, 0
+	for i, h := range hosts {
+		if h == chosen {
+			f.host = i
+		}
 	}
 }
 
@@ -129,10 +150,7 @@ func (f filesTab) onKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 	case key.Matches(msg, f.keys.Edit):
 		switch f.focus {
 		case 0:
-			if len(f.hosts) > 0 {
-				f.host = (f.host + 1) % len(f.hosts)
-				f.result = ""
-			}
+			f.stepHost(1)
 		case 1:
 			f.editing = true
 			f.paths.Focus()
@@ -141,10 +159,55 @@ func (f filesTab) onKey(msg tea.KeyMsg) (tab, tea.Cmd) {
 			f.dir.Focus()
 			f.dir.CursorEnd()
 		}
+	case key.Matches(msg, f.keys.Next) && f.focus == 0:
+		f.stepHost(1)
+	case key.Matches(msg, f.keys.Prev) && f.focus == 0:
+		f.stepHost(-1)
+	case key.Matches(msg, f.keys.Browse):
+		return f.browse(), nil
 	case key.Matches(msg, f.keys.Send):
 		return f.send()
 	case key.Matches(msg, f.keys.Receive):
 		return f.receive()
+	}
+	return f, nil
+}
+
+// stepHost selects the next or previous online peer, wrapping.
+func (f *filesTab) stepHost(d int) {
+	if n := len(f.hosts); n > 0 {
+		f.host = (f.host + d + n) % n
+		f.result = ""
+	}
+}
+
+// browse opens the file browser for the focused row. From the peer row it
+// chooses files, the usual next step.
+func (f filesTab) browse() tab {
+	if f.focus == 2 {
+		f.browser = newPicker(expandHome(strings.TrimSpace(f.dir.Value())), true)
+		return f
+	}
+	f.focus = 1
+	start, _ := os.UserHomeDir()
+	if typed := splitPaths(f.paths.Value()); len(typed) > 0 {
+		start = filepath.Dir(expandHome(typed[len(typed)-1]))
+	}
+	f.browser = newPicker(start, false)
+	return f
+}
+
+func (f filesTab) onBrowseKey(msg tea.KeyMsg) (tab, tea.Cmd) {
+	var paths []string
+	f.browser, paths = f.browser.handleKey(msg)
+	if len(paths) == 0 {
+		return f, nil
+	}
+	f.result = ""
+	if f.focus == 2 {
+		f.dir.SetValue(paths[0])
+	} else {
+		f.paths.SetValue(joinPaths(paths))
 	}
 	return f, nil
 }
@@ -175,7 +238,7 @@ func (f filesTab) send() (tab, tea.Cmd) {
 		f.result = "No online peers to send to."
 		return f, nil
 	}
-	fields := strings.Fields(f.paths.Value())
+	fields := splitPaths(f.paths.Value())
 	if len(fields) == 0 {
 		f.result = "Enter at least one file path."
 		return f, nil
@@ -183,6 +246,10 @@ func (f filesTab) send() (tab, tea.Cmd) {
 	paths := make([]string, 0, len(fields))
 	for _, p := range fields {
 		p = expandHome(p)
+		// An absolute path cannot be read as a flag by the CLI.
+		if abs, err := filepath.Abs(p); err == nil {
+			p = abs
+		}
 		if _, err := os.Stat(p); err != nil {
 			f.result = fmt.Sprintf("Cannot read %s: %v", p, err)
 			return f, nil
@@ -224,6 +291,9 @@ func (f filesTab) receive() (tab, tea.Cmd) {
 }
 
 func (f filesTab) view(_ snapshot) string {
+	if f.browser != nil {
+		return f.browser.view(f.width, f.height)
+	}
 	row := func(i int, label, value string) string {
 		marker := "  "
 		if f.focus == i {
@@ -235,7 +305,10 @@ func (f filesTab) view(_ snapshot) string {
 	var b strings.Builder
 	target := styles.Subtitle.Render("no online peers")
 	if len(f.hosts) > 0 {
-		target = styles.Value.Render(f.hosts[f.host]) + styles.Subtitle.Render("  (enter to change)")
+		target = styles.Value.Render(f.hosts[f.host])
+		if n := len(f.hosts); n > 1 {
+			target += styles.Subtitle.Render(fmt.Sprintf("  %d of %d, ←/→ to change", f.host+1, n))
+		}
 	}
 	b.WriteString(row(0, "Send to", target))
 	b.WriteString(row(1, "Files", f.paths.View()))
@@ -248,7 +321,7 @@ func (f filesTab) view(_ snapshot) string {
 	case f.result != "":
 		b.WriteString(styles.Value.Render(f.result))
 	default:
-		b.WriteString(styles.Subtitle.Render("s sends the files above; g moves inbox files into the receive folder."))
+		b.WriteString(styles.Subtitle.Render("b browses for files · s sends them · g moves received files into the folder above."))
 	}
 	return strings.TrimRight(b.String(), "\n")
 }
@@ -263,7 +336,8 @@ func expandHome(p string) string {
 	return p
 }
 
-func (f filesTab) resize(width, _ int) tab {
+func (f filesTab) resize(width, height int) tab {
+	f.width, f.height = width, height
 	f.paths.Width = max(width-16, 8) // 16: marker, label, and cursor
 	f.dir.Width = f.paths.Width
 	return f

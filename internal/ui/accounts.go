@@ -49,7 +49,7 @@ func newAccounts(client *tailscale.Client, keys keyMap) accountsTab {
 func (a accountsTab) title() string { return "Accounts" }
 
 func (a accountsTab) help() []key.Binding {
-	return []key.Binding{a.keys.Move, a.keys.Edit, a.keys.Remove}
+	return []key.Binding{a.keys.Edit, a.keys.Remove, a.keys.Move}
 }
 
 func (a accountsTab) capturing() bool { return false }

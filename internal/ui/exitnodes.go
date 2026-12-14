@@ -12,9 +12,12 @@ import (
 )
 
 // exitNodesTab lists the peers that offer to be exit nodes and marks the one
-// in use. Choosing one is done in the Preferences tab.
+// in use. The selected one can be started or stopped here.
 type exitNodesTab struct {
-	table table.Model
+	client *tailscale.Client
+	keys   keyMap
+	table  table.Model
+	nodes  []tailscale.Peer // same order as the table rows
 }
 
 var exitNodeColumns = []table.Column{
@@ -24,13 +27,15 @@ var exitNodeColumns = []table.Column{
 	{Title: "In use", Width: 8},
 }
 
-func newExitNodes() exitNodesTab {
-	return exitNodesTab{table: newTable(exitNodeColumns, 10)}
+func newExitNodes(client *tailscale.Client, keys keyMap) exitNodesTab {
+	return exitNodesTab{client: client, keys: keys, table: newTable(exitNodeColumns, 10)}
 }
 
 func (e exitNodesTab) title() string { return "Exit nodes" }
 
-func (e exitNodesTab) help() []key.Binding { return nil }
+func (e exitNodesTab) help() []key.Binding {
+	return []key.Binding{e.keys.UseExit, e.keys.Move}
+}
 
 func (e exitNodesTab) update(msg tea.Msg) (tab, tea.Cmd) {
 	if s, ok := msg.(statusMsg); ok && s.err == nil {
@@ -40,6 +45,9 @@ func (e exitNodesTab) update(msg tea.Msg) (tab, tea.Cmd) {
 	var cmd tea.Cmd
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
+		if key.Matches(msg, e.keys.UseExit) {
+			return e, e.confirmUse()
+		}
 		e.table, cmd = e.table.Update(msg)
 	case tea.MouseMsg:
 		scrollTable(&e.table, msg)
@@ -56,6 +64,7 @@ func (e *exitNodesTab) setNodes(s tailscale.Status) {
 	}
 	sort.Slice(nodes, func(i, j int) bool { return nodes[i].HostName < nodes[j].HostName })
 
+	e.nodes = nodes
 	rows := make([]table.Row, 0, len(nodes))
 	for _, n := range nodes {
 		inUse := ""
@@ -65,6 +74,34 @@ func (e *exitNodesTab) setNodes(s tailscale.Status) {
 		rows = append(rows, table.Row{n.HostName, firstIP(n.TailscaleIPs), onlineText(n), inUse})
 	}
 	setTableRows(&e.table, rows)
+}
+
+// confirmUse asks before sending this machine's traffic through the selected
+// node, or before stopping if it is already in use.
+func (e exitNodesTab) confirmUse() tea.Cmd {
+	i := e.table.Cursor()
+	if i < 0 || i >= len(e.nodes) {
+		return nil
+	}
+	n := e.nodes[i]
+	m := &modal{
+		title: "Use " + n.HostName + " as exit node?",
+		lines: []string{"All internet traffic from this machine will go through it."},
+	}
+	value := firstIP(n.TailscaleIPs)
+	switch {
+	case n.ExitNode:
+		m.title = "Stop using " + n.HostName + " as exit node?"
+		m.lines = []string{"Internet traffic will leave from this machine directly again."}
+		value = ""
+	case !n.Online:
+		m.danger = true
+		m.lines = append(m.lines, "It is offline, so this machine will lose internet access until it is back.")
+	}
+	m.onYes = func() tea.Cmd {
+		return applyChanges(e.client, []tailscale.Change{{Flag: "exit-node", Value: value}}, "")
+	}
+	return openModal(m)
 }
 
 func (e exitNodesTab) view(snap snapshot) string {
@@ -80,7 +117,7 @@ func (e exitNodesTab) view(snap snapshot) string {
 	return strings.Join([]string{
 		e.table.View(),
 		"",
-		styles.Subtitle.Render("Offered by machines on your tailnet. To use one, set Exit node in Preferences."),
+		styles.Subtitle.Render("enter starts or stops using the selected machine for all internet traffic."),
 	}, "\n")
 }
 

@@ -11,7 +11,7 @@ Items within each group are ordered by priority, highest first. Priority reflect
 - [x] **[Modal / Dialog](definition/modal-dialog.md)**: Overlay window for alerts, confirmations, or prompts.
 - [x] **[Scrollable Area](definition/scrollable-area.md)**: Viewport with vertical or horizontal scrolling support.
 - [x] **[Tabs](definition/tabs.md)**: Switches between multiple views in one area.
-- [ ] **[Split Pane](definition/split-pane.md)**: Divides screen into resizable horizontal/vertical sections.
+- [x] **[Split Pane](definition/split-pane.md)**: Divides screen into resizable horizontal/vertical sections.
 - [ ] **[Grid](definition/grid.md)**: Aligns widgets into structured rows and columns.
 
 ## Input & Controls
@@ -37,7 +37,7 @@ Items within each group are ordered by priority, highest first. Priority reflect
 - [x] **[Keybind Hints](definition/keybind-hints.md)**: Displays available keyboard shortcuts for current context.
 - [ ] **[Focus Ring / Highlight](definition/focus-ring.md)**: Visual indicator showing which widget is active.
 - [x] **[Toast / Notification](definition/toast-notification.md)**: Temporary popup message for status or errors.
-- [ ] **[Command Palette](definition/command-palette.md)**: Searchable popup for quickly running any action.
+- [x] **[Command Palette](definition/command-palette.md)**: Searchable popup for quickly running any action.
 - [ ] **[Breadcrumb](definition/breadcrumb.md)**: Shows current navigation path in nested views.
 - [ ] **[Tooltip](definition/tooltip.md)**: Contextual help text shown on focus/hover.
 
@@ -56,6 +56,8 @@ Built (checked above), with where each one lives:
 - Status Bar: `internal/ui/statusbar.go`.
 - Scrollable Area: `internal/ui/scroll.go`.
 - Toast / Notification: `internal/ui/toast.go`.
+- Split Pane: `split` in `internal/ui/layout.go` (Peers, Commands). Fixed proportions, no resizing.
+- Command Palette: `internal/ui/palette.go` (`ctrl+p`).
 - Text Input: `internal/ui/input.go` (`newInput`, a `bubbles/textinput` with a static cursor).
 - Spinner: `internal/ui/files.go`, `internal/ui/commands.go`.
 - Keybind Hints: footer in `model.go`, generated from `keys.go`.
@@ -65,9 +67,7 @@ Built (checked above), with where each one lives:
 Partly built, not checked:
 - Checkbox, Radio Group, Dropdown / Select: preferences use on/off rows and value cycling (`internal/ui/prefs.go`), not these widgets.
 - List / Menu, Table / Data Grid: tables are `bubbles/table`; columns adapt to the width (`fitColumns`), but there are no sortable headers.
-- Split Pane: the peer detail sits below the table, not beside it.
 - Focus Ring / Highlight, Focus Manager: focus is a `›` marker and a tab index, with no shared focus model.
-- Command Palette: a filterable command list in the Commands tab, limited to read-only commands and not a popup.
 
 Not started: Button, Grid, Text Area, Slider, Log / Stream Viewer, Progress Bar, Markdown / Rich Text, Tree View, Sparkline / Chart, Breadcrumb, Tooltip.
 
